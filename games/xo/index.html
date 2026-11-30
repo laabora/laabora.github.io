@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>إكس-أو | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { min-height:100%; background:#263859; font-family:'Segoe UI',Tahoma,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; padding:16px; }
+  #status { color:#fff; font-size:20px; font-weight:700; margin-bottom:14px; min-height:28px; }
+  #board { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:min(88vw,360px); }
+  .cell { aspect-ratio:1; border-radius:14px; background:#fff; border:0; font-size:52px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .cell:disabled { cursor:default; }
+  .cell.x { color:#e05656; }
+  .cell.o { color:#3a6bd8; }
+  .cell.win { background:#ffd75e; }
+  #scoreboard { color:#fff; margin-top:16px; font-size:15px; opacity:.85; }
+  #again { margin-top:14px; background:#ffd75e; color:#263859; border:0; border-radius:12px; padding:10px 34px; font-size:17px; font-weight:800; cursor:pointer; font-family:inherit; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(25,37,62,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:44px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #overlay button { background:#ffd75e; color:#263859; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="status">دورك يا صاحبي</div>
+<div id="board"></div>
+<div id="scoreboard">إنت: <span id="w">0</span> · الكمبيوتر: <span id="l">0</span> · تعادل: <span id="d">0</span></div>
+<button id="again">جولة جديدة</button>
+<div id="overlay">
+  <h1>إكس-أو</h1>
+  <p>اللعبة الكلاسيكية ضد الكمبيوتر. إنت ❌ والكمبيوتر ⭕. وصّل تلاتة في صف واحد واكسب!</p>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const boardEl = document.getElementById('board'), statusEl = document.getElementById('status');
+const overlay = document.getElementById('overlay');
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let cells, over, scores = { w: 0, l: 0, d: 0 };
+function reset(){
+  cells = Array(9).fill(''); over = false;
+  statusEl.textContent = 'دورك يا صاحبي';
+  draw();
+}
+function draw(){
+  boardEl.innerHTML = '';
+  cells.forEach((v, i) => {
+    const b = document.createElement('button');
+    b.className = 'cell' + (v ? ' ' + v.toLowerCase() : '');
+    b.textContent = v === 'X' ? '❌' : v === 'O' ? '⭕' : '';
+    b.disabled = !!v || over;
+    b.addEventListener('click', () => play(i));
+    boardEl.appendChild(b);
+  });
+  document.getElementById('w').textContent = scores.w;
+  document.getElementById('l').textContent = scores.l;
+  document.getElementById('d').textContent = scores.d;
+}
+function winner(){
+  for (const ln of LINES){
+    const [a, b, c] = ln;
+    if (cells[a] && cells[a] === cells[b] && cells[a] === cells[c]) return [cells[a], ln];
+  }
+  return cells.every(v => v) ? ['D', null] : null;
+}
+function play(i){
+  if (over || cells[i]) return;
+  cells[i] = 'X';
+  if (!finish()){ statusEl.textContent = 'الكمبيوتر بيفكر...'; draw(); setTimeout(cpu, 400); return; }
+  draw();
+}
+function cpu(){
+  if (over) return;
+  cells[bestMove()] = 'O';
+  finish(); draw();
+}
+function bestMove(){
+  // win, block, center, corner, side
+  const tryFind = (p) => {
+    for (const ln of LINES){
+      const vals = ln.map(i => cells[i]);
+      if (vals.filter(v => v === p).length === 2 && vals.includes('')) return ln[vals.indexOf('')];
+    }
+    return -1;
+  };
+  let m = tryFind('O'); if (m >= 0) return m;
+  m = tryFind('X'); if (m >= 0) return m;
+  if (!cells[4]) return 4;
+  const corners = [0,2,6,8].filter(i => !cells[i]);
+  if (corners.length) return corners[(Math.random()*corners.length)|0];
+  const sides = [1,3,5,7].filter(i => !cells[i]);
+  return sides[(Math.random()*sides.length)|0];
+}
+function finish(){
+  const w = winner();
+  if (!w) return false;
+  over = true;
+  if (w[0] === 'X'){ scores.w++; statusEl.textContent = 'مبروووك! كسبت 🎉'; }
+  else if (w[0] === 'O'){ scores.l++; statusEl.textContent = 'الكمبيوتر كسب الجولة 😅'; }
+  else { scores.d++; statusEl.textContent = 'تعادل 🤝'; }
+  if (w[1]) setTimeout(() => {
+    boardEl.querySelectorAll('.cell').forEach((el, i) => { if (w[1].includes(i)) el.classList.add('win'); });
+  }, 50);
+  return true;
+}
+document.getElementById('again').addEventListener('click', reset);
+document.getElementById('start').addEventListener('click', () => overlay.classList.add('hidden'));
+reset();
+if (location.search.includes('play=1')) overlay.classList.add('hidden');
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>سباق التفادي | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#2e2e38; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(30,30,40,.9); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#2e2e38; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="overlay">
+  <h1>سباق التفادي</h1>
+  <p id="howto">انت سائق العربية الصفرا. اسحب يمين وشمال أو استخدم الأسهم عشان تتفادى العربيات الجاية. السرعة بتزيد!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+const LANES = 4;
+let car, foes, dist, speed, best = +(localStorage.getItem('sayarat_best')||0), state = 'menu', road, spawnT;
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function laneX(l){ return W/2 + (l - (LANES-1)/2) * (W*0.18); }
+function reset(){
+  car = { lane: 1, x: laneX(1) };
+  foes = []; dist = 0; speed = 6; spawnT = 40; road = 0;
+  scoreEl.textContent = '0';
+}
+function carBox(cx, cy){ return { l: cx-16, r: cx+16, t: cy-30, b: cy+30 }; }
+function step(dt){
+  if (state !== 'play') return;
+  speed = Math.min(6 + dist/1500, 14);
+  dist += speed*dt; road += speed*dt;
+  scoreEl.textContent = dist/60|0;
+  car.x += (laneX(car.lane) - car.x) * Math.min(0.3*dt, 1);
+  spawnT -= dt;
+  if (spawnT <= 0){
+    const lane = (Math.random()*LANES)|0;
+    if (!foes.some(f => f.lane === lane && f.y < 120))
+      foes.push({ lane, y: -70, c: ['#e05656','#5ab8e0','#9de05a','#c05ae0'][(Math.random()*4)|0] });
+    spawnT = Math.max(55 - dist/300, 22);
+  }
+  foes.forEach(f => f.y += (speed*0.9 + 2)*dt);
+  foes = foes.filter(f => f.y < H + 80);
+  const cb = carBox(car.x, H - 110);
+  for (const f of foes){
+    const fb = carBox(laneX(f.lane), f.y);
+    if (cb.l < fb.r && cb.r > fb.l && cb.t < fb.b && cb.b > fb.t) return gameOver();
+  }
+}
+function gameOver(){
+  state = 'over';
+  const d = dist/60|0;
+  if (d > best){ best = d; localStorage.setItem('sayarat_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'قطعت ' + d + ' متر!';
+  howto.textContent = 'بص قدام على الفراغات بدري، متحاولش تلحق عربية تعدي.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function drawCar(cx, cy, col, mine){
+  x.save(); x.translate(cx, cy);
+  x.fillStyle = col;
+  x.beginPath(); x.roundRect(-16, -30, 32, 60, 9); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.75)';
+  x.beginPath(); x.roundRect(-11, mine ? -22 : 8, 22, 14, 5); x.fill();
+  x.fillStyle = '#1a1a22';
+  [[-18,-20],[14,-20],[-18,14],[14,14]].forEach(([lx,ly]) => x.fillRect(lx, ly, 4, 12));
+  if (mine){ x.fillStyle = '#ffe97a'; x.beginPath(); x.arc(-8, -32, 3, 0, 7); x.arc(8, -32, 3, 0, 7); x.fill(); }
+  x.restore();
+}
+function draw(){
+  x.fillStyle = '#3f6b3a'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#2e2e38';
+  const rw = W*0.8;
+  x.fillRect(W/2 - rw/2, 0, rw, H);
+  x.strokeStyle = '#fff'; x.lineWidth = 3; x.setLineDash([26, 30]);
+  x.lineDashOffset = road % 56;
+  for (let l = 1; l < LANES; l++){
+    const lx = W/2 - rw/2 + l*(rw/LANES);
+    x.beginPath(); x.moveTo(lx, -60); x.lineTo(lx, H+60); x.stroke();
+  }
+  x.setLineDash([]);
+  foes.forEach(f => drawCar(laneX(f.lane), f.y, f.c, false));
+  drawCar(car.x, H - 110, '#ffd75e', true);
+}
+let last = 0;
+function loop(t){ requestAnimationFrame(loop); const dt = Math.min((t-last)/16.7, 3); last = t; step(dt); draw(); }
+requestAnimationFrame(loop);
+function moveLane(d){ if (state === 'play') car.lane = Math.max(0, Math.min(LANES-1, car.lane + d)); }
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft') moveLane(-1);
+  if (e.code === 'ArrowRight') moveLane(1);
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+let sx0;
+addEventListener('pointerdown', e => sx0 = e.clientX);
+addEventListener('pointermove', e => {
+  if (sx0 == null || state !== 'play') return;
+  const dx = e.clientX - sx0;
+  if (Math.abs(dx) > 40){ moveLane(dx > 0 ? 1 : -1); sx0 = e.clientX; }
+});
+addEventListener('pointerup', () => sx0 = null);
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

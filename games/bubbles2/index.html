@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>الفقاعات | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#16213e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; pointer-events:none; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(12,18,36,.9); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:330px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#7ee0ff; margin-bottom:14px; }
+  button { background:#7ee0ff; color:#16213e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="overlay">
+  <h1>الفقاعات</h1>
+  <p id="howto">صوّب بإصبعك وارمي الفقاعة على اللي زي لونها. تلاتة أو أكتر من نفس اللون بيتفجروا. متسيبش الفقاعات توصل تحت!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr, R = 20;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  R = Math.min(W / 17, 22);
+}
+addEventListener('resize', resize); resize();
+
+const COLORS = ['#e05656','#5ab8e0','#9de05a','#e0c356','#c05ae0'];
+let grid, shot, next, score, best = +(localStorage.getItem('bub2_best')||0), state = 'menu', misses;
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let COLS, TOP = 60;
+function gridSpec(){ COLS = Math.floor(W / (R*2)); }
+function key(r, cix){ return r + ',' + cix; }
+function cellXY(r, cix){ return { x: R + cix*R*2 + (r%2 ? R : 0), y: TOP + r*R*1.75 }; }
+function reset(){
+  gridSpec();
+  grid = new Map();
+  for (let r = 0; r < 6; r++){
+    const n = r%2 ? COLS-1 : COLS;
+    for (let cix = 0; cix < n; cix++)
+      grid.set(key(r, cix), COLORS[(Math.random()*COLORS.length)|0]);
+  }
+  score = 0; misses = 0; shot = null;
+  next = COLORS[(Math.random()*COLORS.length)|0];
+  scoreEl.textContent = '0';
+}
+function neighbors(r, cix){
+  const even = r%2 === 0;
+  const deltas = even ? [[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]] : [[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]];
+  return deltas.map(([dr, dc]) => key(r+dr, cix+dc));
+}
+function cluster(startKey, sameColor){
+  const seen = new Set([startKey]);
+  const stack = [startKey];
+  const color = grid.get(startKey);
+  while (stack.length){
+    const k = stack.pop();
+    const [r, cix] = k.split(',').map(Number);
+    neighbors(r, cix).forEach(nk => {
+      if (!seen.has(nk) && grid.has(nk) && (!sameColor || grid.get(nk) === color)){
+        seen.add(nk); stack.push(nk);
+      }
+    });
+  }
+  return seen;
+}
+function dropFloating(){
+  // keep cells connected to row 0
+  const connected = new Set();
+  [...grid.keys()].filter(k => +k.split(',')[0] === 0).forEach(k => cluster(k, false).forEach(c2 => connected.add(c2)));
+  let dropped = 0;
+  [...grid.keys()].forEach(k => { if (!connected.has(k)){ grid.delete(k); dropped++; } });
+  return dropped;
+}
+function shoot(angle){
+  if (state !== 'play' || shot) return;
+  shot = { x: W/2, y: H - 70, vx: Math.sin(angle)*9.5, vy: -Math.cos(angle)*9.5, c: next };
+  next = COLORS[(Math.random()*COLORS.length)|0];
+}
+function snapShot(){
+  // find nearest empty grid cell
+  let bestK = null, bestD = 1e9;
+  for (let r = 0; r < 20; r++){
+    const n = r%2 ? COLS-1 : COLS;
+    for (let cix = 0; cix < n; cix++){
+      const k = key(r, cix);
+      if (grid.has(k)) continue;
+      const p = cellXY(r, cix);
+      const d = Math.hypot(p.x - shot.x, p.y - shot.y);
+      if (d < bestD){ bestD = d; bestK = k; }
+    }
+  }
+  if (!bestK) return;
+  grid.set(bestK, shot.c);
+  const cl = cluster(bestK, true);
+  if (cl.size >= 3){
+    cl.forEach(k => grid.delete(k));
+    const dropped = dropFloating();
+    score += cl.size*10 + dropped*15;
+    scoreEl.textContent = score;
+    misses = 0;
+  } else {
+    misses++;
+    if (misses >= 4){ // add a row
+      misses = 0;
+      const newGrid = new Map();
+      [...grid.entries()].forEach(([k, v]) => {
+        const [r, cix] = k.split(',').map(Number);
+        newGrid.set(key(r+1, Math.min(cix, (r+1)%2 ? COLS-2 : COLS-1)), v);
+      });
+      const n0 = COLS;
+      for (let cix = 0; cix < n0; cix++) newGrid.set(key(0, cix), COLORS[(Math.random()*COLORS.length)|0]);
+      grid = newGrid;
+    }
+  }
+  // lose check
+  for (const k of grid.keys()){
+    const [r] = k.split(',').map(Number);
+    const p = cellXY(r, 0);
+    if (p.y > H - 140){ return gameOver(); }
+  }
+  if (grid.size === 0) win();
+  shot = null;
+}
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('bub2_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'نتيجتك: ' + score;
+  howto.textContent = 'اللي مش متصل بالسقف بيقع كله. استغلها!';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function win(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('bub2_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'نظّفت الشاشة كلها! ' + score;
+  howto.textContent = 'فوز كامل! العب تاني وحط رقم قياسي.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+let aim = 0, aiming = false;
+function step(dt){
+  if (state !== 'play' || !shot) return;
+  shot.x += shot.vx*dt; shot.y += shot.vy*dt;
+  if (shot.x < R){ shot.x = R; shot.vx *= -1; }
+  if (shot.x > W - R){ shot.x = W - R; shot.vx *= -1; }
+  if (shot.y < TOP - R){ snapShot(); return; }
+  for (const [k] of grid){
+    const [r, cix] = k.split(',').map(Number);
+    const p = cellXY(r, cix);
+    if (Math.hypot(p.x - shot.x, p.y - shot.y) < R*1.9){ snapShot(); return; }
+  }
+}
+function draw(){
+  x.fillStyle = '#16213e'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(255,255,255,.15)'; x.setLineDash([4, 8]);
+  x.beginPath(); x.moveTo(0, H - 140); x.lineTo(W, H - 140); x.stroke(); x.setLineDash([]);
+  for (const [k, col] of grid){
+    const [r, cix] = k.split(',').map(Number);
+    const p = cellXY(r, cix);
+    x.fillStyle = col;
+    x.beginPath(); x.arc(p.x, p.y, R-2, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.25)';
+    x.beginPath(); x.arc(p.x - R*0.3, p.y - R*0.3, R*0.28, 0, 7); x.fill();
+  }
+  // aim line
+  if (!shot && state === 'play'){
+    x.strokeStyle = 'rgba(255,255,255,.35)'; x.setLineDash([4, 10]); x.lineWidth = 2;
+    x.beginPath(); x.moveTo(W/2, H - 70);
+    x.lineTo(W/2 + Math.sin(aim)*120, H - 70 - Math.cos(aim)*120); x.stroke(); x.setLineDash([]);
+  }
+  // shooter
+  x.fillStyle = next;
+  x.beginPath(); x.arc(W/2, H - 70, R-2, 0, 7); x.fill();
+  if (shot){ x.fillStyle = shot.c; x.beginPath(); x.arc(shot.x, shot.y, R-2, 0, 7); x.fill(); }
+}
+let last = 0;
+function loop(t){ requestAnimationFrame(loop); const dt = Math.min((t-last)/16.7, 3); last = t; step(dt); draw(); }
+requestAnimationFrame(loop);
+addEventListener('pointermove', e => {
+  const dx = e.clientX - W/2, dy = (H - 70) - e.clientY;
+  aim = Math.max(-1.2, Math.min(1.2, Math.atan2(dx, Math.max(dy, 1))));
+});
+addEventListener('pointerdown', e => {
+  const dx = e.clientX - W/2, dy = (H - 70) - e.clientY;
+  aim = Math.max(-1.2, Math.min(1.2, Math.atan2(dx, Math.max(dy, 1))));
+  shoot(aim);
+});
+addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft') aim = Math.max(-1.2, aim - 0.08);
+  if (e.code === 'ArrowRight') aim = Math.min(1.2, aim + 0.08);
+  if (e.code === 'Space'){ e.preventDefault(); shoot(aim); }
+});
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

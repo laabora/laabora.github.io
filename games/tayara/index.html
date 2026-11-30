@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>الطيارة | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#7ec8e3; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#14324a; z-index:5; text-align:right; }
+  #score { font-size:30px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,50,74,.8); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#14324a; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="overlay">
+  <h1>الطيارة</h1>
+  <p id="howto">دوس على الشاشة أو مسافة عشان الطيارة تطلع لفوق، وعدّي من فتحات المواسير الخضرا من غير ما تخبط.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+let plane, pipes, score, best = +(localStorage.getItem('tayara_best')||0), state = 'menu', gap, speed;
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function reset(){
+  plane = { x: W*0.28, y: H/2, vy: 0 };
+  pipes = []; score = 0; gap = Math.max(H*0.26, 150); speed = 4;
+  scoreEl.textContent = '0';
+  spawnTimer = 80;
+}
+let spawnTimer = 80;
+function spawn(){
+  const ph = 80 + Math.random()*(H - gap - 220);
+  pipes.push({ x: W + 40, top: ph, passed: false });
+}
+function flap(){ if (state === 'play') plane.vy = -9; }
+function step(dt){
+  if (state !== 'play') return;
+  speed = Math.min(4 + score*0.06, 8);
+  plane.vy += 0.55*dt; plane.y += plane.vy*dt;
+  if (plane.y > H - 20 || plane.y < 0) return gameOver();
+  spawnTimer -= speed*dt;
+  if (spawnTimer <= 0){ spawn(); spawnTimer = 110; }
+  pipes.forEach(p => {
+    p.x -= speed*dt;
+    if (!p.passed && p.x + 60 < plane.x){ p.passed = true; score++; scoreEl.textContent = score; }
+  });
+  pipes = pipes.filter(p => p.x > -80);
+  for (const p of pipes){
+    const inX = plane.x + 16 > p.x && plane.x - 16 < p.x + 60;
+    if (inX && (plane.y - 14 < p.top || plane.y + 14 > p.top + gap)) return gameOver();
+  }
+}
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('tayara_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'عديت ' + score + ' ماسورة!';
+  howto.textContent = 'دوسات خفيفة ورا بعض أحسن من دوسة قوية.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function draw(){
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#8fd4ee'); bg.addColorStop(1, '#d8f0f8');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  pipes.forEach(p => {
+    x.fillStyle = '#3e8e41';
+    x.fillRect(p.x, 0, 60, p.top);
+    x.fillRect(p.x, p.top + gap, 60, H);
+    x.fillStyle = '#2f6b32';
+    x.fillRect(p.x - 4, p.top - 16, 68, 16);
+    x.fillRect(p.x - 4, p.top + gap, 68, 16);
+  });
+  x.save(); x.translate(plane.x, plane.y); x.rotate(Math.max(-0.4, Math.min(plane.vy*0.05, 0.8)));
+  x.fillStyle = '#e05656';
+  x.beginPath(); x.ellipse(0, 0, 18, 12, 0, 0, 7); x.fill();
+  x.beginPath(); x.moveTo(-4, -8); x.lineTo(-16, -26); x.lineTo(4, -12); x.closePath(); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(8, -4, 5, 0, 7); x.fill();
+  x.fillStyle = '#14324a'; x.beginPath(); x.arc(9, -4, 2.2, 0, 7); x.fill();
+  x.fillStyle = '#ffd75e'; x.beginPath(); x.moveTo(18, 0); x.lineTo(26, -3); x.lineTo(26, 4); x.closePath(); x.fill();
+  x.restore();
+}
+let last = 0;
+function loop(t){ requestAnimationFrame(loop); const dt = Math.min((t-last)/16.7, 3); last = t; step(dt); draw(); }
+requestAnimationFrame(loop);
+addEventListener('pointerdown', flap);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); flap(); } });
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>
