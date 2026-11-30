@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>سباق السرعة | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#2b2b3a; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+  .score { font-size:24px; font-weight:700; }
+  .best { font-size:14px; opacity:.9; }
+  .shiftBtn { position:fixed; bottom:24px; right:50%; transform:translateX(50%); background:linear-gradient(135deg,#e74c3c,#c0392b); color:#fff; border:0; border-radius:999px; padding:20px 60px; font-family:inherit; font-size:26px; font-weight:700; cursor:pointer; box-shadow:0 8px 22px rgba(231,76,60,.5); z-index:6; }
+  .shiftBtn:active { transform:translateX(50%) scale(.95); }
+  .overlay { position:fixed; inset:0; background:rgba(20,20,35,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:360px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#e74c3c,#c0392b); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(192,57,43,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:30px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="gear">ناقل ١</div><div class="best" id="msg">دوس ناقل لما العدّاد يبقى في الأخضر!</div></div>
+  <div class="best" id="bestTime">أحسن وقت: -</div>
+</div>
+<button class="shiftBtn hidden" id="shift">ناقل ⚡</button>
+<div class="overlay" id="start">
+  <h1>🏁 سباق السرعة</h1>
+  <p>سباق دراج ضد العربية الحمرا! راقب عدّاد السرعة ودوس "ناقل" في اللحظة اللي الإبرة تدخل فيها المنطقة الخضرا عشان تنقل سرعة مظبوطة. لو نقلت بدري أو متأخر بتخسر سرعة!</p>
+  <button class="btn" id="startBtn">ابدأ السباق</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1 id="result">🏆</h1>
+  <div class="final" id="finalTime"></div>
+  <p id="newBest" class="final hidden">🎉 أسرع وقت!</p>
+  <button class="btn" id="againBtn">سباق تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const DIST = 1000; // meters
+let me, foe, gear, t0, playing = false, best = +(localStorage.getItem('sarie-best') || 0);
+let flash = null;
+
+function startGame() {
+  me = { d: 0, v: 0 }; foe = { d: 0, v: 0 }; gear = 1; t0 = performance.now(); playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('shift').classList.remove('hidden');
+  const b = best;
+  document.getElementById('bestTime').textContent = 'أحسن وقت: ' + (b ? (b / 1000).toFixed(2) + ' ثانية' : '-');
+  document.getElementById('gear').textContent = 'ناقل ١';
+  document.getElementById('msg').textContent = 'دوس ناقل لما العدّاد يبقى في الأخضر!';
+}
+function endGame(won) {
+  playing = false;
+  const t = performance.now() - t0;
+  document.getElementById('result').textContent = won ? '🏆 كسبت!' : '😅 خسرت!';
+  document.getElementById('finalTime').textContent = (t / 1000).toFixed(2) + ' ثانية';
+  let nb = false;
+  if (won && (!best || t < best)) { best = Math.round(t); localStorage.setItem('sarie-best', best); nb = true; }
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('shift').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+document.getElementById('shift').onclick = () => {
+  if (!playing || gear >= 6) return;
+  const rpm = rpmNow();
+  if (rpm > 0.72 && rpm < 0.92) { flash = { c: '#2ecc71', txt: 'مظبوط!', t: performance.now() }; me.v *= 1.04; }
+  else if (rpm >= 0.92) { flash = { c: '#e74c3c', txt: 'متأخر!', t: performance.now() }; me.v *= 0.82; }
+  else { flash = { c: '#f39c12', txt: 'بدري!', t: performance.now() }; me.v *= 0.9; }
+  gear++;
+  document.getElementById('gear').textContent = gear >= 6 ? 'أعلى ناقل' : 'ناقل ' + '٢٣٤٥٦'[gear - 2];
+};
+window.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { if (!playing) startGame(); else document.getElementById('shift').onclick(); e.preventDefault(); } });
+
+function rpmNow() {
+  // rpm builds with time in gear; faster in lower gears
+  const perGear = 2.2 - gear * 0.22;
+  return (me.d % (DIST / 6)) / (DIST / 6) * (1 / 1) * 0 + Math.min(1, me.v / (gear * 26));
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // road
+  ctx.fillStyle = '#2b2b3a'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#3d3d52'; ctx.fillRect(0, H * 0.3, W, H * 0.4);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 4; ctx.setLineDash([30, 30]);
+  ctx.beginPath(); ctx.moveTo(0, H * 0.5); ctx.lineTo(W, H * 0.5); ctx.stroke();
+  ctx.setLineDash([]);
+  // crowd
+  for (let i = 0; i < 20; i++) {
+    ctx.fillStyle = 'hsl(' + (i * 47 % 360) + ',60%,60%)';
+    ctx.beginPath(); ctx.arc((i * 67) % W, H * 0.22 + (i % 3) * 12, 7, 0, 7); ctx.fill();
+  }
+  if (playing) {
+    const rpm = rpmNow();
+    // acceleration depends on rpm zone
+    const acc = rpm < 0.92 ? 26 + gear * 6 : 4;
+    me.v = Math.min(me.v + acc * dt * (1 - me.v / 300), gear * 30);
+    me.d += me.v * dt * 0.9;
+    foe.v = Math.min(foe.v + 30 * dt * (1 - foe.v / 300), 150);
+    foe.d += foe.v * dt * 0.9;
+    if (me.d >= DIST || foe.d >= DIST) endGame(me.d >= DIST);
+    // rpm gauge
+    const gx = W / 2, gy = H * 0.78, r = Math.min(W, H) * 0.22;
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.arc(gx, gy, r, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+    ctx.strokeStyle = '#2ecc71';
+    ctx.beginPath(); ctx.arc(gx, gy, r, Math.PI * (0.75 + 1.5 * 0.72), Math.PI * (0.75 + 1.5 * 0.92)); ctx.stroke();
+    ctx.strokeStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(gx, gy, r, Math.PI * (0.75 + 1.5 * 0.92), Math.PI * 2.25); ctx.stroke();
+    const na = Math.PI * (0.75 + 1.5 * rpm);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(na) * (r - 12), gy + Math.sin(na) * (r - 12)); ctx.stroke();
+  }
+  // cars: positions relative
+  const lead = Math.max(me ? me.d : 0, foe ? foe.d : 0, 1);
+  function carX(d) { return W * 0.12 + (d / DIST) * (W * 0.76); }
+  ctx.font = '44px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (foe) { ctx.save(); ctx.translate(carX(foe.d), H * 0.4); ctx.scale(-1, 1); ctx.fillText('🏎️', 0, 0); ctx.restore(); }
+  if (me) { ctx.save(); ctx.translate(carX(me.d), H * 0.6); ctx.scale(-1, 1); ctx.fillText('🚗', 0, 0); ctx.restore(); }
+  // finish flag
+  ctx.font = '30px serif'; ctx.fillText('🏁', W * 0.9, H * 0.5);
+  // flash message
+  if (flash && now - flash.t < 800) {
+    ctx.fillStyle = flash.c; ctx.font = '700 34px Tajawal, sans-serif';
+    ctx.fillText(flash.txt, W / 2, H * 0.18);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
