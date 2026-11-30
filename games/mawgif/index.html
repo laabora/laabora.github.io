@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>موقف العربيات | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#37474f; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #level { font-size:22px; font-weight:800; }
+  #moves { font-size:13px; opacity:.8; }
+  #best { font-size:13px; opacity:.75; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(28,36,42,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#37474f; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="level">المرحلة 1</div><div id="moves">0 حركة</div><div id="best"></div></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="overlay">
+  <h1>موقف العربيات</h1>
+  <p id="howto">الموقف متزحلق والعربية الحمرا عايزة تخرج! اسحب العربيات في اتجاهها بس (العرضية يمين/شمال والطولية فوق/تحت) عشان تفتح الطريق للحمرا ناحية الباب.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+  <button id="nextBtn" class="hidden" style="background:#7ee0ff">المرحلة اللي بعدها 👈</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const levelEl = document.getElementById('level'), movesEl = document.getElementById('moves'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), nextBtn = document.getElementById('nextBtn');
+const N = 6;
+const LEVELS = [
+  [ {id:'R',r:2,c:0,len:2,horiz:true,red:true},
+    {id:'a',r:0,c:0,len:2,horiz:false},{id:'b',r:0,c:3,len:3,horiz:true},{id:'c',r:1,c:5,len:3,horiz:false},
+    {id:'d',r:3,c:2,len:2,horiz:false},{id:'e',r:4,c:0,len:2,horiz:true},{id:'f',r:4,c:4,len:2,horiz:true} ],
+  [ {id:'R',r:2,c:1,len:2,horiz:true,red:true},
+    {id:'a',r:0,c:1,len:3,horiz:false},{id:'b',r:0,c:2,len:2,horiz:true},{id:'c',r:0,c:4,len:2,horiz:false},
+    {id:'d',r:2,c:4,len:2,horiz:false},{id:'e',r:3,c:0,len:2,horiz:true},{id:'f',r:4,c:2,len:2,horiz:false},
+    {id:'g',r:5,c:3,len:3,horiz:true} ],
+  [ {id:'R',r:2,c:0,len:2,horiz:true,red:true},
+    {id:'a',r:0,c:0,len:2,horiz:false},{id:'b',r:0,c:1,len:3,horiz:true},{id:'c',r:0,c:4,len:3,horiz:false},
+    {id:'d',r:1,c:2,len:2,horiz:false},{id:'e',r:3,c:3,len:3,horiz:true},{id:'f',r:4,c:0,len:2,horiz:true},
+    {id:'g',r:4,c:5,len:2,horiz:false},{id:'h',r:5,c:2,len:2,horiz:true} ],
+];
+const CAR_COLORS = ['#42a5f5','#ab47bc','#66bb6a','#ffa726','#26c6da','#ec407a','#9ccc65','#8d6e63'];
+let cell, grid, cars, level, moves, state = 'menu', drag = null;
+let bestAll = +(localStorage.getItem('mawgif_best')||0);
+function loadLevel(l){
+  level = l;
+  cars = LEVELS[l].map(o => ({...o}));
+  moves = 0;
+  levelEl.textContent = 'المرحلة ' + (l+1) + ' من ' + LEVELS.length;
+  movesEl.textContent = '0 حركة';
+  bestEl.textContent = bestAll ? 'أعلى مرحلة وصلتلها: ' + bestAll : '';
+  draw();
+}
+function resize(){
+  const dpr = Math.min(devicePixelRatio||1, 2);
+  const size = Math.min(innerWidth - 20, 480, innerHeight - 120);
+  cell = Math.floor(size / N);
+  c.width = cell*N*dpr; c.height = cell*N*dpr;
+  c.style.width = cell*N + 'px'; c.style.height = cell*N + 'px';
+  x.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+addEventListener('resize', resize);
+function occupied(except){
+  const g = Array.from({length:N}, () => Array(N).fill(null));
+  for (const car of cars){
+    if (car === except) continue;
+    for (let i = 0; i < car.len; i++){
+      const r = car.r + (car.horiz ? 0 : i), cc = car.c + (car.horiz ? i : 0);
+      if (r < N && cc < N) g[r][cc] = car;
+    }
+  }
+  return g;
+}
+function draw(){
+  x.clearRect(0,0,c.width,c.height);
+  x.fillStyle = '#546e7a';
+  x.beginPath(); x.roundRect(0, 0, cell*N, cell*N, 12); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.14)';
+  for (let i = 1; i < N; i++){
+    x.beginPath(); x.moveTo(i*cell, 0); x.lineTo(i*cell, cell*N); x.stroke();
+    x.beginPath(); x.moveTo(0, i*cell); x.lineTo(cell*N, i*cell); x.stroke();
+  }
+  x.fillStyle = '#ffd75e';
+  x.beginPath(); x.moveTo(cell*N + 2, 2*cell + cell*0.3); x.lineTo(cell*N + 16, 2.5*cell); x.lineTo(cell*N + 2, 2*cell + cell*0.7); x.closePath(); x.fill();
+  cars.forEach((car, i) => {
+    const px = car.c*cell + 4, py = car.r*cell + 4;
+    const pw = (car.horiz ? car.len*cell : cell) - 8, ph = (car.horiz ? cell : car.len*cell) - 8;
+    x.fillStyle = car.red ? '#e53935' : CAR_COLORS[i % CAR_COLORS.length];
+    x.beginPath(); x.roundRect(px, py, pw, ph, 10); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.3)';
+    if (car.horiz){ x.fillRect(px + pw*0.2, py + 6, pw*0.6, 6); }
+    else { x.fillRect(px + 6, py + ph*0.2, 6, ph*0.6); }
+  });
+}
+function carAt(px, py){
+  const cc = Math.floor(px/cell), r = Math.floor(py/cell);
+  for (const car of cars){
+    for (let i = 0; i < car.len; i++){
+      const rr = car.r + (car.horiz ? 0 : i), ccc = car.c + (car.horiz ? i : 0);
+      if (rr === r && ccc === cc) return car;
+    }
+  }
+  return null;
+}
+c.addEventListener('pointerdown', e => {
+  if (state !== 'play') return;
+  const rect = c.getBoundingClientRect();
+  const car = carAt(e.clientX - rect.left, e.clientY - rect.top);
+  if (car) drag = { car, x0: e.clientX, y0: e.clientY, moved: false, r0: car.r, c0: car.c };
+});
+c.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const g = occupied(drag.car);
+  const deltaPx = drag.car.horiz ? e.clientX - drag.x0 : e.clientY - drag.y0;
+  let steps = Math.round(deltaPx / cell);
+  const apply = (s) => {
+    if (drag.car.horiz){
+      const nc = drag.c0 + s;
+      if (nc < 0 || nc + drag.car.len > (drag.car.red ? N + 1 : N)) return false;
+      if (!drag.car.red && (nc < 0 || nc + drag.car.len > N)) return false;
+      if (nc + drag.car.len > N && !drag.car.red) return false;
+      for (let i = 0; i < drag.car.len; i++){
+        const cc = nc + i;
+        if (cc >= N) continue;
+        if (g[drag.car.r][cc]) return false;
+      }
+      drag.car.c = nc;
+      return true;
+    } else {
+      const nr = drag.r0 + s;
+      if (nr < 0 || nr + drag.car.len > N) return false;
+      for (let i = 0; i < drag.car.len; i++){
+        if (g[nr + i][drag.car.c]) return false;
+      }
+      drag.car.r = nr;
+      return true;
+    }
+  };
+  while (steps !== 0){
+    const s = steps > 0 ? 1 : -1;
+    if (apply(s)){ steps -= s; drag.moved = true; drag.c0 = drag.car.c; drag.r0 = drag.car.r; }
+    else break;
+  }
+  draw();
+});
+addEventListener('pointerup', () => {
+  if (drag && drag.moved){
+    moves++; movesEl.textContent = moves + ' حركة';
+    const red = cars.find(car => car.red);
+    if (red.c + red.len > N){ win(); }
+  }
+  drag = null;
+});
+function win(){
+  state = 'over';
+  const last = level + 1 >= LEVELS.length;
+  if (level + 1 > bestAll){ bestAll = level + 1; localStorage.setItem('mawgif_best', bestAll); }
+  msg.textContent = last ? 'خلصت كل المراحل! بطل الموقف 🏆' : 'برافو! خرجت العربية في ' + moves + ' حركة 🎉';
+  nextBtn.classList.toggle('hidden', last);
+  startBtn.textContent = 'العب من الأول';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; loadLevel(0); });
+nextBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; loadLevel(level + 1); });
+resize(); loadLevel(0); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; loadLevel(0); }
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>أعلى ولا أقل | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#14532d; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; }
+  #main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:26px; padding:20px; }
+  #card { width:min(52vw,220px); aspect-ratio:2.5/3.5; background:#fff; border-radius:18px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 12px 32px rgba(0,0,0,.35); transition:transform .2s; }
+  #card.flip { transform:rotateY(90deg); }
+  #num { font-size:88px; font-weight:800; color:#1f2937; line-height:1; }
+  #suit { font-size:44px; }
+  #btns { display:flex; gap:14px; }
+  #btns button { border:0; border-radius:14px; padding:16px 30px; font-size:21px; font-weight:800; cursor:pointer; font-family:inherit; }
+  #higher { background:#ffd75e; color:#14532d; }
+  #lower { background:#5ab8e0; color:#12355b; }
+  #btns button:active { transform:scale(.94); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,42,24,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  #start { background:#ffd75e; color:#14532d; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="main">
+  <div id="card"><div id="num"></div><div id="suit"></div></div>
+  <div id="btns">
+    <button id="higher">أعلى ⬆️</button>
+    <button id="lower">أقل ⬇️</button>
+  </div>
+</div>
+<div id="overlay">
+  <h1>أعلى ولا أقل</h1>
+  <p id="howto">شايف الكارت قدامك؟ خمّن الكارت اللي بعده هيبقى أعلى ولا أقل! كل تخمين صح بنقطة. غلطتك بتكلفك قلب، وعندك ٣ بس!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const numEl = document.getElementById('num'), suitEl = document.getElementById('suit'), cardEl = document.getElementById('card');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+const SUITS = ['♠️','♥️','♦️','♣️'];
+const NAMES = {1:'A', 11:'J', 12:'Q', 13:'K'};
+let best = +(localStorage.getItem('karta_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let curCard, nextCard, score, lives, state = 'menu';
+function drawCard(){ return { v: 1 + Math.floor(Math.random()*13), s: SUITS[Math.floor(Math.random()*4)] }; }
+function show(card){
+  numEl.textContent = NAMES[card.v] || card.v;
+  numEl.style.color = (card.s === '♥️' || card.s === '♦️') ? '#dc2626' : '#1f2937';
+  suitEl.textContent = card.s;
+}
+function reset(){
+  score = 0; lives = 3;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+  curCard = drawCard(); show(curCard);
+}
+function guess(higher){
+  if (state !== 'play') return;
+  nextCard = drawCard();
+  cardEl.classList.add('flip');
+  setTimeout(() => {
+    show(nextCard);
+    cardEl.classList.remove('flip');
+    const ok = nextCard.v === curCard.v ? true : (higher ? nextCard.v > curCard.v : nextCard.v < curCard.v);
+    if (ok){
+      score++; scoreEl.textContent = score;
+    } else {
+      lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+      if (lives <= 0){ gameOver(); return; }
+    }
+    curCard = nextCard;
+  }, 210);
+}
+document.getElementById('higher').addEventListener('click', () => guess(true));
+document.getElementById('lower').addEventListener('click', () => guess(false));
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('karta_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'نتيجتك: ' + score;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

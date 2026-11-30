@@ -27,7 +27,7 @@
 <div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
 <div id="overlay">
   <h1>بلاط البيانو</h1>
-  <p id="howto">دوس على البلاطة السودا قبل ما تنزل تحت خالص! متدوسش على البلاطة البيضا ومتسيبش سودا تعدي. عندك ٣ قلوب والسرعة بتزيد.</p>
+  <p id="howto">دوس على البلاطة السودا قبل ما تنزل! البلاطة الطويلة: فضّل دايس عليها لحد ما تتلون كلها عشان تاخد نقطتين، ولو دوست عليها بس من غير ما تكمل هتعدي عادي برضه. متدوسش على البيضا ومتسيبش سودا تعدي!</p>
   <div id="msg"></div>
   <button id="start">ابدأ</button>
 </div>
@@ -58,14 +58,23 @@ function tone(col){
 function reset(){ tiles = []; score = 0; lives = 3; speed = 3.2; scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥'; spawn(-H*0.4); spawn(-H*0.9); }
 function spawn(y){
   const col = Math.floor(Math.random()*COLS);
-  tiles.push({ col, y: y !== undefined ? y : -H*0.3, h: H*0.22, hit: false });
+  const isLong = Math.random() < 0.3;
+  tiles.push({ col, y: y !== undefined ? y : (isLong ? -H*0.5 : -H*0.3), h: isLong ? H*0.42 : H*0.22, hit: false, long: isLong, prog: 0, holding: false });
 }
 function loop(){
   if (state === 'play'){
     speed = Math.min(3.2 + score*0.05, 9);
     const last = tiles[tiles.length-1];
     if (last && last.y > -H*0.28) spawn();
-    tiles.forEach(t => t.y += speed);
+    tiles.forEach(t => {
+      t.y += speed;
+      if (t.long && t.holding && !t.hit){
+        t.prog = Math.min(1, t.prog + 0.016 * (speed / (t.h / H * 60 * 3)));
+        if (t.prog >= 1){
+          t.hit = true; t.full = true; score += 2; scoreEl.textContent = score;
+        }
+      }
+    });
     for (const t of tiles){
       if (!t.hit && t.y > H){ miss(); t.hit = true; t.missed = true; }
     }
@@ -84,6 +93,12 @@ function draw(){
   for (const t of tiles){
     x.fillStyle = t.hit ? '#b8e0b8' : '#1c1c28';
     x.fillRect(t.col*cw + 2, t.y, cw - 4, t.h);
+    if (t.long && !t.hit){
+      x.fillStyle = '#42a5f5';
+      x.fillRect(t.col*cw + 2, t.y, cw - 4, t.h * t.prog);
+      x.fillStyle = 'rgba(255,255,255,.25)';
+      x.fillRect(t.col*cw + 2, t.y + t.h - 6, cw - 4, 6);
+    }
   }
   x.strokeStyle = 'rgba(0,0,0,.08)';
   for (let i = 1; i < COLS; i++){ x.beginPath(); x.moveTo(i*cw, 0); x.lineTo(i*cw, H); x.stroke(); }
@@ -96,14 +111,30 @@ c.addEventListener('pointerdown', e => {
   let hitSomething = false;
   for (const t of tiles){
     if (!t.hit && t.col === col && y >= t.y && y <= t.y + t.h){
-      t.hit = true; tone(col); score++;
-      scoreEl.textContent = score;
+      tone(col);
+      if (t.long){
+        t.holding = true;
+        t.prog = Math.max(t.prog, 0.05);
+      } else {
+        t.hit = true; score++; scoreEl.textContent = score;
+      }
       hitSomething = true;
       break;
     }
   }
   if (!hitSomething) miss();
 });
+function releaseHold(){
+  for (const t of tiles){
+    if (t.long && t.holding && !t.hit){
+      t.holding = false;
+      // لو اللاعب دوست على جزء منها: تعدّي عادي (نقطة واحدة)، مش خسارة
+      if (t.prog > 0){ t.hit = true; score++; scoreEl.textContent = score; }
+    }
+  }
+}
+c.addEventListener('pointerup', releaseHold);
+c.addEventListener('pointercancel', releaseHold);
 function gameOver(){
   state = 'over';
   if (score > best){ best = score; localStorage.setItem('piano_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>زجزاج | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#16213e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,15,32,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#7ee0ff; margin-bottom:14px; }
+  button { background:#7ee0ff; color:#16213e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="overlay">
+  <h1>زجزاج</h1>
+  <p id="howto">الكورة بتجري لوحدها! دوس على الشاشة عشان تغيّر اتجاهها فوق/تحت، وخلّيها جوه الممر من غير ما تخبط في الحيطة. الممر بيضيّق وبيسرّع!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('zigzag_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+const SEG = 60;
+let ball, walls, dist, lives, state = 'menu', speed;
+function wallAt(i){ return walls[i]; }
+function genWalls(from){
+  walls = [];
+  let center = H/2, gap = 190;
+  for (let i = 0; i < 30; i++){
+    walls.push({ top: center - gap/2, bottom: center + gap/2 });
+    center += (Math.random()*90 - 45);
+    center = Math.max(gap/2 + 30, Math.min(H - gap/2 - 60, center));
+    gap = Math.max(130, gap - 1);
+  }
+}
+function reset(){
+  genWalls(0);
+  ball = { vy: 3, r: 10 };
+  dist = 0; lives = 3; speed = 2.6;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+}
+function tap(){
+  if (state !== 'play') return;
+  ball.vy = -ball.vy;
+}
+addEventListener('pointerdown', tap);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown'){ e.preventDefault(); tap(); } });
+function loop(){
+  if (state === 'play'){
+    speed = Math.min(2.6 + dist/900, 5.5);
+    dist += speed;
+    const bx = W*0.35;
+    const segF = dist / SEG;
+    const idx = Math.floor(segF);
+    if (idx > walls.length - 20) genWallsAppend();
+    const yFrac = (walls[idx].top + walls[idx].bottom)/2;
+    if (!ball.y) ball.y = (walls[0].top + walls[0].bottom)/2;
+    ball.y += ball.vy * (speed/2.6);
+    const w0 = walls[idx], w1 = walls[Math.min(idx+1, walls.length-1)];
+    const k = segF - idx;
+    const top = w0.top + (w1.top - w0.top)*k, bottom = w0.bottom + (w1.bottom - w0.bottom)*k;
+    if (ball.y - ball.r < top || ball.y + ball.r > bottom){
+      lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+      if (lives <= 0) return gameOver();
+      ball.y = (top + bottom)/2; ball.vy = -ball.vy;
+      dist += SEG;
+    }
+    scoreEl.textContent = Math.floor(dist/100);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function genWallsAppend(){
+  let center = (walls[walls.length-1].top + walls[walls.length-1].bottom)/2;
+  let gap = Math.max(130, walls[walls.length-1].bottom - walls[walls.length-1].top - 1);
+  for (let i = 0; i < 20; i++){
+    walls.push({ top: center - gap/2, bottom: center + gap/2 });
+    center += (Math.random()*90 - 45);
+    center = Math.max(gap/2 + 30, Math.min(H - gap/2 - 60, center));
+  }
+}
+function draw(){
+  x.fillStyle = '#16213e'; x.fillRect(0,0,W,H);
+  const bx = W*0.35;
+  const segF = dist / SEG;
+  const idx = Math.floor(segF);
+  x.fillStyle = '#7ee0ff';
+  x.beginPath();
+  x.moveTo(0, 0);
+  for (let i = idx; i < Math.min(idx + 12, walls.length); i++){
+    const px = (i - segF) * SEG + bx;
+    x.lineTo(px, walls[i].top);
+  }
+  x.lineTo(W, 0); x.closePath(); x.fill();
+  x.beginPath();
+  x.moveTo(0, H);
+  for (let i = idx; i < Math.min(idx + 12, walls.length); i++){
+    const px = (i - segF) * SEG + bx;
+    x.lineTo(px, walls[i].bottom);
+  }
+  x.lineTo(W, H); x.closePath(); x.fill();
+  if (ball.y){
+    x.beginPath(); x.arc(bx, ball.y, ball.r, 0, 7);
+    x.fillStyle = '#ffd75e'; x.fill();
+  }
+}
+function gameOver(){
+  state = 'over';
+  const final = Math.floor(dist/100);
+  if (final > best){ best = final; localStorage.setItem('zigzag_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'خبطت في الحيطة! نتيجتك: ' + final;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

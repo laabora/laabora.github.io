@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>كوّن كلمات | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#2a1e3f; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #level { font-size:20px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:60px 16px 24px; gap:14px; }
+  #found { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; min-height:80px; max-width:420px; }
+  .fword { background:#463366; color:#b9a8e0; border-radius:12px; padding:8px 16px; font-size:20px; font-weight:700; min-width:70px; text-align:center; }
+  .fword.got { background:#ffd75e; color:#2a1e3f; }
+  #current { min-height:52px; font-size:34px; font-weight:800; color:#ffd75e; letter-spacing:6px; }
+  #letters { display:flex; gap:12px; justify-content:center; }
+  .let { width:64px; height:64px; border-radius:50%; background:#5ab8e0; color:#12355b; font-size:30px; font-weight:800; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 0 #2d7ba8; }
+  .let.used { opacity:.3; box-shadow:none; }
+  .let:active { transform:scale(.92); }
+  #btns { display:flex; gap:10px; }
+  #btns button { background:#7ee0ff; color:#12355b; border:0; border-radius:12px; padding:12px 26px; font-size:17px; font-weight:800; cursor:pointer; font-family:inherit; }
+  #feedback { min-height:26px; color:#ff8a80; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(22,14,36,.94); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  #start { background:#ffd75e; color:#2a1e3f; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="level">المرحلة 1</div><div id="best"></div></div>
+<div id="main">
+  <div id="found"></div>
+  <div id="current"></div>
+  <div id="feedback"></div>
+  <div id="letters"></div>
+  <div id="btns">
+    <button id="ok">تمام ✓</button>
+    <button id="clear">امسح ✕</button>
+  </div>
+</div>
+<div id="overlay">
+  <h1>كوّن كلمات</h1>
+  <p id="howto">عندك شوية حروف، كوّن منهم الكلمات المطلوبة! دوس على الحروف بالترتيب وبعدين "تمام". كل مرحلة فيها كلمات أكتر.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const LEVELS = [
+  { letters: ['ك','ت','ا','ب'], words: ['كتاب','كاتب','كتب','بكت'] },
+  { letters: ['ر','ا','ج','ل'], words: ['رجل','جار','رجال','جرا'] },
+  { letters: ['م','د','ر','س','ة'], words: ['مدرسة','درس','سرد','مد'] },
+  { letters: ['ح','ب','ا','ل'], words: ['حبل','حب','بال','حبال'] },
+  { letters: ['ش','م','س','ا'], words: ['شمس','مس','شام','سما'] },
+  { letters: ['ن','و','ر','ا'], words: ['نور','نار','رون','وار'] },
+];
+const levelEl = document.getElementById('level'), bestEl = document.getElementById('best');
+const foundEl = document.getElementById('found'), currentEl = document.getElementById('current');
+const lettersEl = document.getElementById('letters'), feedbackEl = document.getElementById('feedback');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let level = +(localStorage.getItem('kalimat_level')||0);
+if (level >= LEVELS.length) level = 0;
+let cur, used, got, state = 'menu';
+function loadLevel(){
+  const L = LEVELS[level];
+  levelEl.textContent = 'المرحلة ' + (level+1) + ' من ' + LEVELS.length;
+  bestEl.textContent = level > 0 ? 'واصل من مرحلة ' + (level+1) : '';
+  cur = []; used = new Set(); got = new Set();
+  currentEl.textContent = ''; feedbackEl.textContent = '';
+  foundEl.innerHTML = '';
+  L.words.forEach(w => {
+    const d = document.createElement('div');
+    d.className = 'fword'; d.textContent = '؟'.repeat(w.length);
+    d.dataset.w = w;
+    foundEl.appendChild(d);
+  });
+  lettersEl.innerHTML = '';
+  L.letters.forEach((ch, i) => {
+    const d = document.createElement('div');
+    d.className = 'let'; d.textContent = ch;
+    d.addEventListener('pointerdown', () => {
+      if (state !== 'play' || used.has(i)) return;
+      used.add(i); cur.push(ch); d.classList.add('used');
+      currentEl.textContent = cur.join('');
+      feedbackEl.textContent = '';
+    });
+    lettersEl.appendChild(d);
+  });
+}
+document.getElementById('ok').addEventListener('click', () => {
+  if (state !== 'play' || !cur.length) return;
+  const w = cur.join('');
+  const L = LEVELS[level];
+  if (L.words.includes(w) && !got.has(w)){
+    got.add(w);
+    [...foundEl.children].forEach(d => { if (d.dataset.w === w){ d.classList.add('got'); d.textContent = w; } });
+    feedbackEl.style.color = '#7ee0a0'; feedbackEl.textContent = 'صح! 👏';
+    if (got.size === L.words.length){
+      level++;
+      localStorage.setItem('kalimat_level', level);
+      if (level >= LEVELS.length){
+        state = 'over';
+        level = 0; localStorage.setItem('kalimat_level', 0);
+        msg.textContent = 'خلصت كل المراحل! قاموسك كبير 🏆';
+        startBtn.textContent = 'العب من الأول';
+        overlay.classList.remove('hidden');
+        return;
+      }
+      feedbackEl.style.color = '#ffd75e'; feedbackEl.textContent = 'المرحلة خلصت! 🎉';
+      setTimeout(loadLevel, 1200);
+    }
+  } else {
+    feedbackEl.style.color = '#ff8a80';
+    feedbackEl.textContent = got.has(w) ? 'دي اتقالت قبل كده!' : 'مش من الكلمات المطلوبة، حاول تاني';
+  }
+  clearCur();
+});
+document.getElementById('clear').addEventListener('click', clearCur);
+function clearCur(){
+  cur = []; used = new Set(); currentEl.textContent = '';
+  [...lettersEl.children].forEach(d => d.classList.remove('used'));
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; loadLevel(); });
+loadLevel(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; loadLevel(); }
+</script>
+</body>
+</html>

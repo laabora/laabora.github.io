@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>كورة الألوان | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#141428; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,10,24,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#141428; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="overlay">
+  <h1>كورة الألوان</h1>
+  <p id="howto">دوس عشان الكورة تنط لفوق! عدّي من الدوائر الملوّنة بس من القطاع اللي لونه زي لون كورتك. كل دائرة تعدّيها الكورة بتغيّر لونها. عندك ٣ قلوب!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('koraa_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+const COLORS = ['#e05656', '#ffd75e', '#4caf50', '#42a5f5'];
+let ball, obstacles, score, lives, state = 'menu', camY;
+function reset(){
+  ball = { x: W/2, y: H*0.7, vy: 0, r: 11, color: 0 };
+  obstacles = [];
+  score = 0; lives = 3; camY = 0;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+  let oy = -H*0.2;
+  for (let i = 0; i < 8; i++){
+    obstacles.push({ y: oy, r: 70 + Math.random()*25, rot: Math.random()*Math.PI*2, speed: (Math.random()<0.5?-1:1) * (0.012 + Math.random()*0.012), passed: false, thick: 16 });
+    oy -= H*0.55;
+  }
+}
+function jump(){ if (state === 'play') ball.vy = -6.4; }
+addEventListener('pointerdown', jump);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); } });
+function loop(){
+  if (state === 'play'){
+    ball.vy += 0.28;
+    ball.y += ball.vy;
+    const targetCam = ball.y - H*0.55;
+    if (targetCam < camY) camY = targetCam;
+    if (ball.y > camY + H + 40){ loseLife('وقعت! 💔'); return requestAnimationFrame(loop); }
+    for (const o of obstacles){
+      o.rot += o.speed;
+      const dy = ball.y - o.y;
+      if (!o.passed && Math.abs(dy) < o.thick/2 + ball.r){
+        const d = Math.hypot(ball.x - W/2, dy);
+        if (d > o.r - o.thick/2 - ball.r && d < o.r + o.thick/2 + ball.r){
+          let ang = Math.atan2(dy, ball.x - W/2) - o.rot;
+          ang = ((ang % (Math.PI*2)) + Math.PI*2) % (Math.PI*2);
+          const sector = Math.floor(ang / (Math.PI/2));
+          if (sector !== ball.color){
+            loseLife('لون غلط! 💔');
+            return requestAnimationFrame(loop);
+          }
+        }
+      }
+      if (!o.passed && ball.y < o.y - o.r - 30){
+        o.passed = true; score++; scoreEl.textContent = score;
+        let nc; do { nc = Math.floor(Math.random()*4); } while (nc === ball.color);
+        ball.color = nc;
+        if (obstacles[obstacles.length-1].y > ball.y - H*4){
+          const last = obstacles[obstacles.length-1];
+          obstacles.push({ y: last.y - H*0.55, r: 70 + Math.random()*25, rot: Math.random()*Math.PI*2, speed: (Math.random()<0.5?-1:1) * (0.012 + Math.random()*0.012), passed: false, thick: 16 });
+        }
+      }
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function loseLife(t){
+  lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+  if (lives <= 0){ gameOver(); return; }
+  ball.y = camY + H*0.7; ball.vy = 0;
+  msg2 = t;
+}
+let msg2 = '';
+function draw(){
+  x.fillStyle = '#141428'; x.fillRect(0,0,W,H);
+  for (const o of obstacles){
+    const sy = o.y - camY;
+    if (sy < -120 || sy > H + 120) continue;
+    for (let k = 0; k < 4; k++){
+      x.beginPath();
+      x.arc(W/2, sy, o.r, o.rot + k*Math.PI/2 + 0.06, o.rot + (k+1)*Math.PI/2 - 0.06);
+      x.strokeStyle = COLORS[k];
+      x.lineWidth = o.thick;
+      x.stroke();
+    }
+  }
+  x.beginPath(); x.arc(ball.x, ball.y - camY, ball.r, 0, 7);
+  x.fillStyle = COLORS[ball.color]; x.fill();
+  x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+  if (msg2){
+    x.fillStyle = '#ffd75e'; x.font = 'bold 22px Tahoma'; x.textAlign = 'center';
+    x.fillText(msg2, W/2, H*0.3);
+  }
+}
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('koraa_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'نتيجتك: ' + score;
+  startBtn.textContent = 'العب تاني';
+  msg2 = '';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
