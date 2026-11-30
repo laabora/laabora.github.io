@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>2048 | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#faf8ef; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; }
+  body { display:flex; flex-direction:column; align-items:center; }
+  #hud { width:min(92vw, 480px); display:flex; justify-content:space-between; align-items:center; margin:14px 0 10px; }
+  #hud h1 { font-size:36px; color:#776e65; }
+  .scores { text-align:left; font-size:14px; color:#776e65; font-weight:700; }
+  #board { position:relative; width:min(92vw, 480px); aspect-ratio:1; background:#bbada0; border-radius:10px; touch-action:none; }
+  .tile { position:absolute; display:flex; align-items:center; justify-content:center; border-radius:6px;
+    font-weight:800; transition:top .12s, right .12s; direction:ltr; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(250,248,239,.92); color:#776e65; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:44px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#f67c5f; margin-bottom:14px; }
+  button { background:#8f7a66; color:#fff; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><h1>2048</h1><div class="scores">النقاط: <span id="score">0</span><br>الأفضل: <span id="best">0</span></div></div>
+<div id="board"></div>
+<div id="overlay">
+  <h1>2048</h1>
+  <p id="howto">حرّك المربعات بإصبعك أو بالأسهم. المربعان اللي ليهم نفس الرقم بيدمجوا في رقم أكبر. وصّل لـ 2048!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const board = document.getElementById('board');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+const N = 4;
+const COLORS = {2:['#eee4da','#776e65'],4:['#ede0c8','#776e65'],8:['#f2b179','#fff'],16:['#f59563','#fff'],32:['#f67c5f','#fff'],64:['#f65e3b','#fff'],128:['#edcf72','#fff'],256:['#edcc61','#fff'],512:['#edc850','#fff'],1024:['#edc53f','#fff'],2048:['#edc22e','#fff']};
+let grid, score, best = +(localStorage.getItem('g2048_best')||0), state = 'menu', won = false;
+bestEl.textContent = best;
+function reset(){ grid = [...Array(N)].map(() => Array(N).fill(0)); score = 0; scoreEl.textContent = '0'; won = false; addTile(); addTile(); draw(); }
+function addTile(){
+  const empty = [];
+  grid.forEach((r, y) => r.forEach((v, x) => { if (!v) empty.push([x, y]); }));
+  if (!empty.length) return;
+  const [ex, ey] = empty[(Math.random()*empty.length)|0];
+  grid[ey][ex] = Math.random() < 0.9 ? 2 : 4;
+}
+function draw(){
+  board.innerHTML = '';
+  const pad = 8, size = (board.clientWidth - pad*(N+1)) / N;
+  grid.forEach((row, y) => row.forEach((v, x) => {
+    if (!v) return;
+    const d = document.createElement('div');
+    d.className = 'tile';
+    const [bg, fg] = COLORS[v] || ['#3c3a32', '#fff'];
+    d.style.cssText = `width:${size}px;height:${size}px;top:${pad+y*(size+pad)}px;right:${pad+x*(size+pad)}px;background:${bg};color:${fg};font-size:${v>=1024?size*0.3:v>=128?size*0.36:size*0.44}px`;
+    d.textContent = v;
+    board.appendChild(d);
+  }));
+}
+function slide(line){
+  let arr = line.filter(v => v), gained = 0;
+  for (let i = 0; i < arr.length - 1; i++)
+    if (arr[i] === arr[i+1]){ arr[i] *= 2; gained += arr[i]; arr.splice(i+1, 1); }
+  while (arr.length < N) arr.push(0);
+  return [arr, gained];
+}
+function move(dir){
+  if (state !== 'play') return;
+  const before = JSON.stringify(grid);
+  let gained = 0;
+  const get = (x, y) => grid[y][x], set = (x, y, v) => grid[y][x] = v;
+  for (let i = 0; i < N; i++){
+    let line = [];
+    for (let j = 0; j < N; j++){
+      const [x, y] = dir==='left' ? [j, i] : dir==='right' ? [N-1-j, i] : dir==='up' ? [i, j] : [i, N-1-j];
+      line.push(get(x, y));
+    }
+    const [merged, g] = slide(line); gained += g;
+    for (let j = 0; j < N; j++){
+      const [x, y] = dir==='left' ? [j, i] : dir==='right' ? [N-1-j, i] : dir==='up' ? [i, j] : [i, N-1-j];
+      set(x, y, merged[j]);
+    }
+  }
+  if (JSON.stringify(grid) === before) return;
+  score += gained; scoreEl.textContent = score;
+  if (score > best){ best = score; localStorage.setItem('g2048_best', best); bestEl.textContent = best; }
+  addTile(); draw();
+  if (!won && grid.flat().includes(2048)){ won = true; msg.textContent = 'وصلت 2048! كمّل لرقم أكبر'; }
+  if (!grid.flat().includes(0) && !canMove()) gameOver();
+}
+function canMove(){
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const v = grid[y][x];
+    if ((x < N-1 && grid[y][x+1] === v) || (y < N-1 && grid[y+1][x] === v)) return true;
+  }
+  return false;
+}
+function gameOver(){
+  state = 'over';
+  msg.textContent = 'خلصت الحركات! نتيجتك: ' + score;
+  howto.textContent = 'حاول تخلي أكبر رقم في ركن ثابت.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 600);
+}
+addEventListener('keydown', e => {
+  const m = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' }[e.code];
+  if (m){ e.preventDefault(); move(m); }
+});
+let sx0, sy0;
+board.addEventListener('pointerdown', e => { sx0 = e.clientX; sy0 = e.clientY; });
+board.addEventListener('pointerup', e => {
+  if (sx0 == null) return;
+  const dx = e.clientX - sx0, dy = e.clientY - sy0;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'down' : 'up'));
+  sx0 = sy0 = null;
+});
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+addEventListener('resize', draw);
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

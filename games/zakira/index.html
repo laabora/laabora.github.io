@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>لعبة الذاكرة | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { min-height:100%; background:#2b3a67; font-family:'Segoe UI',Tahoma,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; padding:12px; }
+  #hud { width:min(94vw,480px); display:flex; justify-content:space-between; color:#fff; font-weight:700; margin-bottom:12px; }
+  #grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; width:min(94vw,480px); }
+  .card { aspect-ratio:1; border-radius:12px; background:#4a5b8c; border:0; cursor:pointer; font-size:min(9vw,44px);
+    display:flex; align-items:center; justify-content:center; transition:transform .25s, background .25s; font-family:inherit; }
+  .card.open, .card.done { background:#fff; transform:rotateY(180deg); }
+  .card.done { background:#9de05a; cursor:default; }
+  .card span { display:block; transform:rotateY(180deg); }
+  .card:not(.open):not(.done) span { display:none; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(30,40,72,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  #overlay button { background:#ffd75e; color:#2b3a67; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div>المحاولات: <span id="tries">0</span></div><div>الأزواج: <span id="pairs">0</span>/8</div></div>
+<div id="grid"></div>
+<div id="overlay">
+  <h1>لعبة الذاكرة</h1>
+  <p id="howto">اقلب كارتين ورا بعض وطابق الأزواج المتشابهة. خلّص الثمان أزواج بأقل محاولات!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const grid = document.getElementById('grid');
+const triesEl = document.getElementById('tries'), pairsEl = document.getElementById('pairs');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+const EMOJI = ['🍎','🚗','⭐','🎈','🐱','🌙','🍉','⚽'];
+let first = null, lock = false, tries, found, state = 'menu';
+function reset(){
+  tries = 0; found = 0; first = null; lock = false;
+  triesEl.textContent = '0'; pairsEl.textContent = '0';
+  const deck = [...EMOJI, ...EMOJI].sort(() => Math.random() - 0.5);
+  grid.innerHTML = '';
+  deck.forEach(e => {
+    const b = document.createElement('button');
+    b.className = 'card'; b.dataset.e = e;
+    b.innerHTML = '<span>' + e + '</span>';
+    b.addEventListener('click', () => flip(b));
+    grid.appendChild(b);
+  });
+}
+function flip(b){
+  if (state !== 'play' || lock || b.classList.contains('open') || b.classList.contains('done')) return;
+  b.classList.add('open');
+  if (!first){ first = b; return; }
+  tries++; triesEl.textContent = tries;
+  if (first.dataset.e === b.dataset.e){
+    first.classList.add('done'); b.classList.add('done');
+    first = null; found++; pairsEl.textContent = found;
+    if (found === 8) win();
+  } else {
+    lock = true;
+    const f = first; first = null;
+    setTimeout(() => { f.classList.remove('open'); b.classList.remove('open'); lock = false; }, 750);
+  }
+}
+function win(){
+  state = 'over';
+  msg.textContent = 'خلصت في ' + tries + ' محاولة!';
+  howto.textContent = tries <= 12 ? 'ذاكرة حديد! جرب تقلل عن كده.' : 'افتكر أماكن الكروت اللي فتحتها قبل كده.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 700);
+}
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

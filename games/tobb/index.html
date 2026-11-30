@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>كسر الطوب | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1a1a2e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(16,16,36,.88); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#7ee0ff; margin-bottom:14px; }
+  button { background:#7ee0ff; color:#1a1a2e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="overlay">
+  <h1>كسر الطوب</h1>
+  <p id="howto">حرّك المضرب بإصبعك أو بالأسهم وردّ الكرة تكسر كل الطوب. كل صف لونه درجة نقاط مختلفة. متخليش الكرة تنزل!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+const ROWS = 6, COLS = 7;
+const ROWCOLORS = ['#e05656','#e08a56','#e0c356','#9de05a','#5ab8e0','#c05ae0'];
+let paddle, ball, bricks, score, best = +(localStorage.getItem('tobb_best')||0), lives, state = 'menu';
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function buildBricks(){
+  bricks = [];
+  const bw = (W - 40) / COLS, bh = 22;
+  for (let r = 0; r < ROWS; r++)
+    for (let cix = 0; cix < COLS; cix++)
+      bricks.push({ x: 20 + cix*bw + 3, y: 70 + r*(bh+6), w: bw-6, h: bh, c: ROWCOLORS[r], pts: (ROWS-r)*10, alive: true });
+}
+function reset(){
+  paddle = { x: W/2 - 45, w: 90, h: 14 };
+  ball = { x: W/2, y: H - 120, vx: 3.4, vy: -4.6, r: 8 };
+  score = 0; lives = 3;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+  buildBricks();
+}
+function loseBall(){
+  lives--; livesEl.textContent = '♥'.repeat(lives);
+  if (lives <= 0) return gameOver();
+  ball = { x: paddle.x + paddle.w/2, y: H - 120, vx: (Math.random()<0.5?-1:1)*3.4, vy: -4.6, r: 8 };
+}
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('tobb_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'نتيجتك: ' + score;
+  howto.textContent = 'الصفوف العليا نقاطها أكتر. وصّل لها بدري!';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function win(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('tobb_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'كسرت كل الطوب! نتيجتك: ' + score;
+  howto.textContent = 'بطل! العب تاني وحط رقم قياسي.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+let last = 0;
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt = Math.min((t-last)/16.7, 3); last = t;
+  if (state === 'play'){
+    const sp = Math.min(1 + score/800, 1.8);
+    ball.x += ball.vx * dt * sp; ball.y += ball.vy * dt * sp;
+    if (ball.x < ball.r){ ball.x = ball.r; ball.vx *= -1; }
+    if (ball.x > W - ball.r){ ball.x = W - ball.r; ball.vx *= -1; }
+    if (ball.y < ball.r){ ball.y = ball.r; ball.vy *= -1; }
+    if (ball.y > H + 30) loseBall();
+    const py = H - 50;
+    if (ball.vy > 0 && ball.y + ball.r >= py && ball.y + ball.r <= py + paddle.h + 12 &&
+        ball.x >= paddle.x - 4 && ball.x <= paddle.x + paddle.w + 4){
+      const hit = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
+      const speed = Math.hypot(ball.vx, ball.vy);
+      ball.vx = hit * speed * 0.85;
+      ball.vy = -Math.sqrt(Math.max(speed*speed - ball.vx*ball.vx, 4));
+      ball.y = py - ball.r;
+    }
+    bricks.forEach(b => {
+      if (!b.alive) return;
+      if (ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w && ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h){
+        b.alive = false; ball.vy *= -1;
+        score += b.pts; scoreEl.textContent = score;
+        if (bricks.every(bb => !bb.alive)) win();
+      }
+    });
+  }
+  draw();
+}
+requestAnimationFrame(loop);
+function draw(){
+  x.fillStyle = '#1a1a2e'; x.fillRect(0, 0, W, H);
+  bricks.forEach(b => { if (!b.alive) return;
+    x.fillStyle = b.c; x.beginPath(); x.roundRect(b.x, b.y, b.w, b.h, 5); x.fill(); });
+  x.fillStyle = '#fff';
+  x.beginPath(); x.roundRect(paddle.x, H - 50, paddle.w, paddle.h, 7); x.fill();
+  x.beginPath(); x.arc(ball.x, ball.y, ball.r, 0, 7); x.fillStyle = '#ffd75e'; x.fill();
+}
+function setPaddle(cx){ paddle.x = Math.max(0, Math.min(W - paddle.w, cx - paddle.w/2)); }
+addEventListener('pointermove', e => setPaddle(e.clientX));
+addEventListener('pointerdown', e => setPaddle(e.clientX));
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => keys[e.code] = false);
+setInterval(() => { if (keys.ArrowLeft) setPaddle(paddle.x - 14 + paddle.w/2); if (keys.ArrowRight) setPaddle(paddle.x + 14 + paddle.w/2); }, 16);
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

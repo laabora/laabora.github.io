@@ -1,4 +1,4 @@
-const CACHE = 'maro-games-v4';
+const CACHE = 'maro-games-v5';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -19,6 +19,14 @@ const PRECACHE = [
   '/games/egri/index.html',
   '/img/fadaa.jpg',
   '/games/fadaa/index.html',
+  '/img/sanabel.jpg',
+  '/img/lughbat.jpg',
+  '/img/zakira.jpg',
+  '/img/tobb.jpg',
+  '/games/sanabel/index.html',
+  '/games/lughbat/index.html',
+  '/games/zakira/index.html',
+  '/games/tobb/index.html',
   '/games/fakkar/index.html',
   '/games/ghorfa/index.html',
   '/games/ghorfa/three.min.js'
