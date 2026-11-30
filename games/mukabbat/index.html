@@ -40,7 +40,7 @@
 </div>
 <div class="overlay" id="start">
   <h1>🧱 سقوط المكعبات</h1>
-  <p>رتّب المكعبات وهي نازلة وكمّل سطور كاملة عشان تتشال وتجيب نقط. السرعة بتزيد كل ما تكمّل أكتر!</p>
+  <p>المكعب بيفضل فوق مستنيك! دوس على العمود اللي عايز المكعب ينزل فيه وهو هيوقع مكانه بالظبط. كمّل سطور كاملة عشان تتشال وتجيب نقط.</p>
   <button class="btn" id="startBtn">ابدأ</button>
 </div>
 <div class="overlay hidden" id="over">
@@ -143,6 +143,22 @@ function action(k) {
   else if (k === ' ') { while (!hits(cur.m, cx, cy + 1)) cy++; lock(); }
 }
 window.addEventListener('keydown', e => { if (['ArrowLeft','ArrowRight','ArrowDown','ArrowUp',' '].includes(e.key)) { e.preventDefault(); action(e.key); } });
+function tapPlace(clientX) {
+  if (!playing || !cur) return;
+  const colW = cell;
+  let target = Math.round((clientX - ox) / colW - cur.m[0].length / 2);
+  target = Math.max(0, Math.min(COLS - cur.m[0].length, target));
+  if (!hits(cur.m, target, cy)) cx = target;
+  else { // nudge to nearest free column
+    for (let d = 1; d < COLS; d++) {
+      if (target - d >= 0 && !hits(cur.m, target - d, cy)) { cx = target - d; break; }
+      if (target + d <= COLS - cur.m[0].length && !hits(cur.m, target + d, cy)) { cx = target + d; break; }
+    }
+  }
+  action(' ');
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); tapPlace(e.touches[0].clientX); }, { passive: false });
+canvas.addEventListener('mousedown', e => tapPlace(e.clientX));
 document.querySelectorAll('.pad button').forEach(b => {
   const fire = e => { e.preventDefault(); action(b.dataset.k); };
   b.addEventListener('touchstart', fire, { passive: false });
@@ -172,11 +188,7 @@ function loop(now) {
   for (let r = 0; r <= ROWS; r++) { ctx.beginPath(); ctx.moveTo(ox, oy + r * cell); ctx.lineTo(ox + COLS * cell, oy + r * cell); ctx.stroke(); }
   for (let c2 = 0; c2 <= COLS; c2++) { ctx.beginPath(); ctx.moveTo(ox + c2 * cell, oy); ctx.lineTo(ox + c2 * cell, oy + ROWS * cell); ctx.stroke(); }
 
-  if (playing) {
-    dropT += dt;
-    const speed = Math.max(0.12, 0.8 - (level - 1) * 0.07);
-    if (dropT > speed) { dropT = 0; if (!hits(cur.m, cx, cy + 1)) cy++; else lock(); }
-  }
+
   if (grid) {
     for (let r = 0; r < ROWS; r++) for (let c2 = 0; c2 < COLS; c2++) if (grid[r][c2]) cellDraw(c2, r, grid[r][c2], false);
   }
