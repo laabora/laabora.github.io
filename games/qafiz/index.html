@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>قافز المنصات | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#eaf6ff; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#1d3557; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.7; }
+  .overlay { position:fixed; inset:0; background:rgba(240,248,255,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#1d3557; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.85; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#43aa8b,#2e7d5b); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(46,125,91,.35); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#e76f51; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">⬅️ حرّك بالأسهم أو اسحب ➡️</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🐸 قافز المنصات</h1>
+  <p>اقفز من منصة لمنصة واطلع أعلى ما تقدر! المنصات الخضرا عادية، الزرقا بتتحرك، والحمرا بتكسر من أول وقفة.</p>
+  <button class="btn" id="startBtn">ابدأ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>وقعت!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const GRAV = 2100, JUMP = -1050, MOVE = 520;
+let plats = [], px, py, pvx, pvy, camY, maxH, playing = false;
+let score = 0, best = +(localStorage.getItem('qafiz-best') || 0);
+let keys = {};
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+function makePlat(y, first) {
+  const roll = Math.random();
+  const diff = Math.min(score / 800, 1);
+  let type = 'n';
+  if (!first) {
+    if (roll < 0.12 + diff * 0.12) type = 'b';        // breakable
+    else if (roll < 0.30 + diff * 0.2) type = 'm';    // moving
+  }
+  const w = type === 'b' ? 64 : 84;
+  return { x: rand(10, W - w - 10), y, w, h: 16, type, vx: type === 'm' ? (Math.random() < .5 ? -1 : 1) * rand(60, 120 + diff * 80) : 0, dead: false, fall: 0 };
+}
+
+function startGame() {
+  plats = [];
+  camY = 0; maxH = 0; score = 0;
+  px = W / 2; py = H - 120; pvx = 0; pvy = JUMP;
+  // starting platforms
+  for (let y = H - 60; y > -300; ) {
+    const p = makePlat(y, y > H - 200);
+    plats.push(p);
+    y -= rand(70, 110);
+  }
+  plats.push({ x: W / 2 - 60, y: H - 40, w: 120, h: 16, type: 'n', vx: 0, dead: false, fall: 0 });
+  playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('qafiz-best', best); }
+  document.getElementById('finalScore').textContent = 'وصلت لـ ' + score + ' متر';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+
+window.addEventListener('keydown', e => { keys[e.key] = true; if (!playing && (e.key === ' ' || e.key === 'Enter')) startGame(); });
+window.addEventListener('keyup', e => keys[e.key] = false);
+let dragX = null;
+canvas.addEventListener('touchstart', e => { e.preventDefault(); dragX = e.touches[0].clientX; }, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const x = e.touches[0].clientX;
+  if (dragX !== null) px += (x - dragX) * 1.4;
+  dragX = x;
+}, { passive: false });
+canvas.addEventListener('touchend', e => { e.preventDefault(); dragX = null; }, { passive: false });
+let mDown = false, lastMX = 0;
+canvas.addEventListener('mousedown', e => { mDown = true; lastMX = e.clientX; });
+canvas.addEventListener('mousemove', e => { if (mDown) { px += (e.clientX - lastMX) * 1.4; lastMX = e.clientX; } });
+window.addEventListener('mouseup', () => mDown = false);
+
+function drawPlayer(x, y, vy) {
+  ctx.save();
+  ctx.translate(x, y);
+  const sq = Math.max(-0.25, Math.min(0.25, vy / 4000));
+  ctx.scale(1 - sq, 1 + sq);
+  // body
+  ctx.fillStyle = '#43aa8b';
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill();
+  // eyes
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-7, -6, 6, 0, 7); ctx.arc(7, -6, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1d3557';
+  ctx.beginPath(); ctx.arc(-7, -6, 2.8, 0, 7); ctx.arc(7, -6, 2.8, 0, 7); ctx.fill();
+  // smile
+  ctx.strokeStyle = '#1d3557'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 3, 8, 0.3, Math.PI - 0.3); ctx.stroke();
+  ctx.restore();
+}
+
+function drawPlat(p) {
+  const y = p.y + p.fall;
+  if (p.type === 'n') ctx.fillStyle = '#57cc99';
+  else if (p.type === 'm') ctx.fillStyle = '#4895ef';
+  else ctx.fillStyle = '#e76f51';
+  ctx.beginPath();
+  ctx.roundRect(p.x, y, p.w, p.h, 8);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.12)';
+  ctx.beginPath(); ctx.roundRect(p.x, y + p.h - 5, p.w, 5, 4); ctx.fill();
+}
+
+// clouds
+let clouds = [];
+for (let i = 0; i < 8; i++) clouds.push({ x: rand(0, 1200), y: rand(0, 2000), s: rand(.6, 1.4) });
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#bfe3ff'); bg.addColorStop(1, '#eaf6ff');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const cl of clouds) {
+    let cy = ((cl.y + camY * 0.5) % (H + 200)) - 100;
+    ctx.beginPath();
+    ctx.arc(cl.x % (W + 80), cy, 18 * cl.s, 0, 7);
+    ctx.arc(cl.x % (W + 80) + 18 * cl.s, cy + 4, 14 * cl.s, 0, 7);
+    ctx.arc(cl.x % (W + 80) - 18 * cl.s, cy + 4, 14 * cl.s, 0, 7);
+    ctx.fill();
+  }
+
+  if (playing) {
+    // movement
+    if (keys['ArrowLeft'] || keys['a']) pvx = -MOVE;
+    else if (keys['ArrowRight'] || keys['d']) pvx = MOVE;
+    else pvx *= 0.85;
+    px += pvx * dt;
+    if (px < -20) px = W + 20; if (px > W + 20) px = -20;
+    pvy += GRAV * dt;
+    py += pvy * dt;
+
+    // camera follows when rising
+    const threshold = H * 0.42;
+    if (py < threshold + camY) {
+      const dy = (threshold + camY) - py;
+      camY -= dy; py = threshold;
+      maxH += dy;
+      score = Math.floor(maxH / 10);
+      updHud();
+    }
+    // land on platforms
+    if (pvy > 0) {
+      for (const p of plats) {
+        if (p.dead) continue;
+        const pyFoot = py + 18, prevFoot = pyFoot - pvy * dt;
+        const sy = p.y + p.fall;
+        if (prevFoot <= sy && pyFoot >= sy && px > p.x - 14 && px < p.x + p.w + 14) {
+          if (p.type === 'b') { p.dead = true; continue; }
+          pvy = JUMP;
+          break;
+        }
+      }
+    }
+    // platforms move / fall
+    for (const p of plats) {
+      if (p.type === 'm') { p.x += p.vx * dt; if (p.x < 0 || p.x + p.w > W) p.vx *= -1; }
+      if (p.dead) p.fall += 500 * dt;
+    }
+    // recycle platforms below screen
+    plats = plats.filter(p => p.y + p.fall < camY + H + 80);
+    let topY = Math.min(...plats.map(p => p.y));
+    while (topY > camY - 120) {
+      const gap = rand(70, 105 + Math.min(score / 15, 50));
+      topY -= gap;
+      plats.push(makePlat(topY, false));
+    }
+    if (py > camY + H + 60) endGame();
+  }
+
+  for (const p of plats) if (p.y + p.fall > camY - 40 && p.y + p.fall < camY + H + 60) {
+    ctx.save(); ctx.translate(0, -camY); drawPlat(p); ctx.restore();
+  }
+  if (playing || true) { ctx.save(); ctx.translate(0, -camY); drawPlayer(px, py, pvy); ctx.restore(); }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>

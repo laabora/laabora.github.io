@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صيد البالونات | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#fff7ed; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#7c2d12; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.75; }
+  .timer { font-size:26px; font-weight:700; }
+  .overlay { position:fixed; inset:0; background:rgba(255,247,237,.93); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#7c2d12; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.85; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#fb923c,#ea580c); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(234,88,12,.35); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ea580c; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="timer" id="timer">٦٠</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🎈 صيد البالونات</h1>
+  <p>فرقّع أكبر عدد من البالونات في ٦٠ ثانية! البالون الذهبي بـ ٥ نقط، وبالك من بالون القنبلة: بينقص ١٠ نقط!</p>
+  <button class="btn" id="startBtn">ابدأ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>الوقت خلص!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#ec4899'];
+let balloons = [], pops = [], score = 0, timeLeft = 60, playing = false, spawnT = 0;
+let best = +(localStorage.getItem('balloonat-best') || 0);
+const AR_D = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+const arNum = n => String(n).split('').map(d => AR_D[+d] ?? d).join('');
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function spawn() {
+  const roll = Math.random();
+  const kind = roll < 0.07 ? 'bomb' : roll < 0.17 ? 'gold' : 'n';
+  const r = kind === 'gold' ? 26 : rand(30, 48);
+  balloons.push({
+    x: rand(r + 10, W - r - 10), y: H + r + 20, r,
+    vy: kind === 'gold' ? rand(140, 190) : rand(70, 130 + score),
+    sway: rand(0, 6.28), swayV: rand(0.5, 1.5), kind,
+    c: COLORS[Math.floor(Math.random() * COLORS.length)],
+  });
+}
+function drawBalloon(b) {
+  const sx = Math.sin(b.sway) * 10;
+  ctx.save(); ctx.translate(b.x + sx, b.y);
+  if (b.kind === 'bomb') {
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.arc(0, 0, b.r * .8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fbbf24'; ctx.font = `${b.r}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('💣', 0, 2);
+  } else {
+    const g = ctx.createRadialGradient(-b.r * .3, -b.r * .4, b.r * .15, 0, 0, b.r);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, b.kind === 'gold' ? '#fde047' : b.c); g.addColorStop(1, b.kind === 'gold' ? '#ca8a04' : b.c);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, 0, b.r * .82, b.r, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = b.kind === 'gold' ? '#ca8a04' : b.c;
+    ctx.beginPath(); ctx.moveTo(0, b.r); ctx.lineTo(-5, b.r + 9); ctx.lineTo(5, b.r + 9); ctx.fill();
+    if (b.kind === 'gold') { ctx.fillStyle = '#fff'; ctx.font = `bold ${b.r * .7}px Tajawal`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, 2); }
+  }
+  ctx.restore();
+}
+function popAt(x, y) {
+  if (!playing) return;
+  for (let i = balloons.length - 1; i >= 0; i--) {
+    const b = balloons[i];
+    const sx = Math.sin(b.sway) * 10;
+    const dx = x - (b.x + sx), dy = y - b.y;
+    if (dx * dx / (b.r * b.r * .68) + dy * dy / (b.r * b.r) <= 1) {
+      balloons.splice(i, 1);
+      if (b.kind === 'bomb') score = Math.max(0, score - 10);
+      else score += b.kind === 'gold' ? 5 : 1;
+      pops.push({ x: b.x + sx, y: b.y, c: b.kind === 'gold' ? '#fde047' : b.c, t: 0, bomb: b.kind === 'bomb' });
+      updHud();
+      break;
+    }
+  }
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) popAt(t.clientX, t.clientY); }, { passive: false });
+canvas.addEventListener('mousedown', e => popAt(e.clientX, e.clientY));
+
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+function startGame() {
+  balloons = []; pops = []; score = 0; timeLeft = 60; spawnT = 0;
+  playing = true;
+  document.getElementById('timer').textContent = arNum(60);
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('balloonat-best', best); }
+  document.getElementById('finalScore').textContent = 'فرقّعت بالونات بـ ' + score + ' نقطة!';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#fde68a'); bg.addColorStop(1, '#fff7ed');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.7)';
+  for (let i = 0; i < 6; i++) {
+    const cx2 = (i * 211 + 80) % (W + 120) - 60, cy2 = (i * 137) % H;
+    ctx.beginPath(); ctx.arc(cx2, cy2, 22, 0, 7); ctx.arc(cx2 + 20, cy2 + 5, 16, 0, 7); ctx.arc(cx2 - 20, cy2 + 5, 16, 0, 7); ctx.fill();
+  }
+  if (playing) {
+    timeLeft -= dt;
+    document.getElementById('timer').textContent = arNum(Math.max(0, Math.ceil(timeLeft)));
+    if (timeLeft <= 0) endGame();
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = rand(0.35, 0.8); }
+  }
+  for (let i = balloons.length - 1; i >= 0; i--) {
+    const b = balloons[i];
+    b.y -= b.vy * dt; b.sway += b.swayV * dt;
+    if (b.y < -b.r * 2) { balloons.splice(i, 1); continue; }
+    drawBalloon(b);
+  }
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt;
+    if (p.t > 0.4) { pops.splice(i, 1); continue; }
+    const k = p.t / 0.4;
+    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = p.bomb ? '#1f2937' : p.c;
+    ctx.lineWidth = 3;
+    for (let s = 0; s < 8; s++) {
+      const a = s * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(p.x + Math.cos(a) * 14 * k, p.y + Math.sin(a) * 14 * k);
+      ctx.lineTo(p.x + Math.cos(a) * (20 + 26 * k), p.y + Math.sin(a) * (20 + 26 * k));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
