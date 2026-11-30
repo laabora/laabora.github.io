@@ -1,4 +1,4 @@
-const CACHE = 'laabora-v22';
+const CACHE = 'laabora-v23';
 const PRECACHE = [
   '/',
   '/index.html',

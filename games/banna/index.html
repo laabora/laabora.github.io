@@ -30,6 +30,21 @@
   .overlay p { font-size:17px; opacity:.92; max-width:400px; line-height:1.7; }
   .btn { background:linear-gradient(135deg,#27ae60,#1e8449); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,132,73,.4); }
   .btn:active { transform:scale(.96); }
+  .coins { position:fixed; top:52px; right:8px; background:rgba(255,255,255,.85); border-radius:999px; padding:6px 12px; font-size:15px; font-weight:700; color:#8a6d1a; z-index:5; }
+  .toast { position:fixed; bottom:150px; right:50%; transform:translateX(50%); background:rgba(20,16,8,.9); color:#fff; border-radius:999px; padding:10px 22px; font-size:15px; font-weight:700; z-index:11; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .qitem { background:#fff; border:2px solid #e4d9bd; border-radius:12px; padding:10px 12px; margin-bottom:8px; text-align:right; }
+  .qitem .t { font-size:15px; font-weight:700; color:#5c4a1e; }
+  .qitem .bar { height:8px; background:#eee4c8; border-radius:99px; margin-top:6px; overflow:hidden; }
+  .qitem .bar i { display:block; height:100%; background:#27ae60; border-radius:99px; }
+  .qitem .r { font-size:12px; color:#8a6d1a; margin-top:4px; font-weight:700; }
+  .shopsec { font-size:16px; font-weight:700; color:#5c4a1e; margin:12px 0 6px; text-align:right; }
+  .shopitem { display:flex; align-items:center; gap:10px; background:#fff; border:2px solid #e4d9bd; border-radius:12px; padding:8px 10px; margin-bottom:8px; }
+  .shopitem .ic { font-size:24px; width:34px; text-align:center; }
+  .shopitem .inf { flex:1; text-align:right; }
+  .shopitem .nm { font-size:14px; font-weight:700; color:#5c4a1e; }
+  .shopitem .ds { font-size:11px; color:#8a7648; }
+  .shopitem button { background:#27ae60; color:#fff; border:0; border-radius:999px; padding:7px 14px; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .shopitem button.owned { background:#bdb28f; }
   .hidden { display:none !important; }
   .bag { position:fixed; inset:0; background:rgba(20,16,8,.75); display:flex; align-items:center; justify-content:center; z-index:9; }
   .bag .panel { background:#fdf8ec; border-radius:18px; padding:18px; width:min(92vw,420px); max-height:80vh; overflow-y:auto; text-align:center; }
@@ -51,8 +66,11 @@
 <body>
 <canvas id="c"></canvas>
 <div class="hearts hidden" id="hearts">❤️❤️❤️❤️❤️</div>
+<div class="coins hidden" id="coins">🪙 0</div>
 <div class="topbar hidden" id="topbar">
   <button id="mapBtn">🗺️ الخريطة</button>
+  <button id="shopBtn">🛒 المتجر</button>
+  <button id="questBtn">📜 المهام</button>
   <button id="bagBtn">🎒 الحقيبة</button>
   <button id="clearBtn">🗑️ عالم جديد</button>
 </div>
@@ -65,13 +83,29 @@
 </div>
 <div class="overlay" id="start">
   <h1>🧱 بنّاء البلوكات</h1>
-  <p>امشي واقفز بالأسهم، واحفر بالمعول ⛏️ عشان تجمع مواد (طين، حجر، خشب...) وتبني بيها من الـ٦ خانات. حقيبتك 🎒 فيها كل اللي جمعته، والخريطة 🗺️ بترسم عالمك. بالليل بيهجم الزومبي: اضربهم بالسيف ⚔️ وابني حيطان تحميك، الزومبي مبيعرفش يعدي من المباني!</p>
+  <p>امشي واقفز بالأسهم، واحفر بالمعول ⛏️ عشان تجمع مواد (كل بلوك ليه صعوبة استخراج مختلفة) وتبني بيها من الـ٦ خانات. نفّذ المهام 📜 واكسب عملات 🪙 تصرف بيها في المتجر 🛒 على معاول أقوى وملابس وأكل وبلوكات. تقدمك كله بيتحفظ لوحده ومبيتمسحش. حقيبتك 🎒 فيها كل اللي جمعته، والخريطة 🗺️ بترسم عالمك. بالليل بيهجم الزومبي: اضربهم بالسيف ⚔️ وابني حيطان تحميك، الزومبي مبيعرفش يعدي من المباني!</p>
   <button class="btn" id="startBtn">ابدأ اللعب</button>
 </div>
 <div class="overlay hidden" id="over">
   <h1>الزومبي مسكك! 🧟</h1>
   <p>متتقلقش، عالمك وحقيبتك محفوظين. ارجع تاني، وابني حيطان عالية قبل الليل!</p>
   <button class="btn" id="againBtn">كمّل اللعب</button>
+</div>
+<div class="bag hidden" id="shop">
+  <div class="panel">
+    <h2>🛒 المتجر</h2>
+    <div class="hint">بتدفع بعملات اللعبة اللي بتكسبها من المهام 📜</div>
+    <div id="shopBody"></div>
+    <button class="close" id="shopClose">اقفل المتجر</button>
+  </div>
+</div>
+<div class="bag hidden" id="quests">
+  <div class="panel">
+    <h2>📜 المهام</h2>
+    <div class="hint">نفّذ المهام واكسب عملات 🪙 تصرف بيها في المتجر</div>
+    <div id="questBody"></div>
+    <button class="close" id="questClose">اقفل</button>
+  </div>
 </div>
 <div class="bag hidden" id="bag">
   <div class="panel">
@@ -85,6 +119,7 @@
   <canvas id="mapc"></canvas>
   <p>دوس في أي حتة عشان تقفل الخريطة</p>
 </div>
+<div class="toast" id="toast"></div>
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -120,6 +155,35 @@ let inv = {};                     // id -> count
 let digHits = {};                 // 'gx,gy' -> hits
 let mapOpen = false;
 const DAY_LEN = 90;
+let coins = 0, pickLevel = 0, shirt = '#1f6fd6', capOn = false, ownedCaps = false, ownedShirts = ['#1f6fd6'], heartsMax = 5;
+let quests = { active: [], prog: {}, done: [] };
+const PICKS = [
+  { name: 'معول خشبي', e: '⛏️', power: 1, price: 0, ds: 'ضربة واحدة لكل دوسة' },
+  { name: 'معول حجري', e: '⛏️', power: 2, price: 50, ds: 'ضربتين لكل دوسة' },
+  { name: 'معول حديدي', e: '⚒️', power: 3, price: 120, ds: '٣ ضربات لكل دوسة' },
+  { name: 'معول دهبي', e: '🪓', power: 5, price: 250, ds: '٥ ضربات لكل دوسة' },
+];
+const SHIRTS = [
+  { c: '#1f6fd6', name: 'تيشيرت أزرق', price: 0 },
+  { c: '#c0392b', name: 'تيشيرت أحمر', price: 30 },
+  { c: '#27ae60', name: 'تيشيرت أخضر', price: 30 },
+  { c: '#8e44ad', name: 'تيشيرت بنفسجي', price: 30 },
+];
+const FOODS = [
+  { id: 101, name: 'تفاحة', e: '🍎', heal: 1, price: 10 },
+  { id: 102, name: 'ساندويتش', e: '🥪', heal: 3, price: 25 },
+  { id: 103, name: 'شنطة إسعافات', e: '🩹', heal: 99, price: 50 },
+];
+const QUEST_DEFS = [
+  { id: 'dirt15', txt: 'احفر 15 بلوك طين', type: 'dig', mat: 2, need: 15, coins: 20 },
+  { id: 'grass15', txt: 'احفر 15 بلوك أرض', type: 'dig', mat: 1, need: 15, coins: 15 },
+  { id: 'stone10', txt: 'استخرج 10 حجر', type: 'dig', mat: 3, need: 10, coins: 30 },
+  { id: 'wood8', txt: 'اقطع 8 خشب', type: 'dig', mat: 4, need: 8, coins: 25 },
+  { id: 'sand12', txt: 'اجمع 12 رمل', type: 'dig', mat: 6, need: 12, coins: 20 },
+  { id: 'leaf10', txt: 'اجمع 10 ورق شجر', type: 'dig', mat: 5, need: 10, coins: 15 },
+  { id: 'build20', txt: 'ابني 20 بلوك', type: 'place', need: 20, coins: 25 },
+  { id: 'zombie5', txt: 'اضرب 5 زومبي بالسيف', type: 'zombie', need: 5, coins: 40 },
+];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -162,19 +226,39 @@ function newWorld() {
   save();
 }
 function save() {
-  try { localStorage.setItem('banna-world-v3', JSON.stringify({ world, inv, hotbar, timeOfDay })); } catch (e) {}
+  try {
+    localStorage.setItem('banna-save', JSON.stringify({
+      ver: 4, world, inv, hotbar, timeOfDay, coins, pickLevel, shirt, capOn, ownedCaps, ownedShirts, heartsMax, quests
+    }));
+  } catch (e) {}
+}
+function applySave(d) {
+  inv = d.inv || {}; hotbar = (d.hotbar && d.hotbar.length === 6) ? d.hotbar : [0, 0, 0, 0, 0, 0];
+  timeOfDay = typeof d.timeOfDay === 'number' ? d.timeOfDay : 0.25;
+  coins = d.coins || 0; pickLevel = d.pickLevel || 0;
+  shirt = d.shirt || '#1f6fd6'; capOn = !!d.capOn; ownedCaps = !!d.ownedCaps;
+  ownedShirts = d.ownedShirts && d.ownedShirts.length ? d.ownedShirts : ['#1f6fd6'];
+  heartsMax = d.heartsMax || 5;
+  quests = (d.quests && d.quests.active) ? d.quests : { active: [], prog: {}, done: [] };
+  return d.world;
 }
 function load() {
   try {
+    const d = JSON.parse(localStorage.getItem('banna-save'));
+    if (d && d.world && d.world.length === ROWS && d.world[0].length === COLS) return applySave(d);
+  } catch (e) {}
+  // migrate the older v3 save (progress is never thrown away)
+  try {
     const d = JSON.parse(localStorage.getItem('banna-world-v3'));
     if (d && d.world && d.world.length === ROWS && d.world[0].length === COLS) {
-      inv = d.inv || {}; hotbar = (d.hotbar && d.hotbar.length === 6) ? d.hotbar : [0, 0, 0, 0, 0, 0];
-      timeOfDay = typeof d.timeOfDay === 'number' ? d.timeOfDay : 0.25;
-      return d.world;
+      const w = applySave(d);
+      save();
+      return w;
     }
   } catch (e) {}
   return null;
 }
+setInterval(() => { if (playing) save(); }, 5000);
 function groundAt(gx) {
   if (gx < 0 || gx >= COLS) return ROWS - 1;
   for (let y = 0; y < ROWS; y++) if (solid(world[y][gx])) return y;
@@ -183,7 +267,15 @@ function groundAt(gx) {
 
 // ---------- HUD ----------
 const heartsEl = document.getElementById('hearts');
-function updHearts() { heartsEl.textContent = '❤️'.repeat(hearts) + '🖤'.repeat(5 - hearts); }
+function updHearts() { heartsEl.textContent = '❤️'.repeat(hearts) + '🖤'.repeat(Math.max(0, heartsMax - hearts)); }
+function updCoins() { document.getElementById('coins').textContent = '🪙 ' + coins; }
+let toastT = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.style.opacity = 0, 2500);
+}
 const hotbarEl = document.getElementById('hotbar');
 function updHotbar() {
   hotbarEl.innerHTML = '';
@@ -222,7 +314,21 @@ const bagEl = document.getElementById('bag');
 function openBag() {
   const g = document.getElementById('bagGrid');
   g.innerHTML = '';
-  const ids = Object.keys(inv).filter(id => inv[id] > 0);
+  const ids = Object.keys(inv).filter(id => inv[id] > 0 && BID[id]);
+  const foods = Object.keys(inv).filter(id => inv[id] > 0 && FOODS.find(f => f.id === +id));
+  for (const id of foods) {
+    const f = FOODS.find(f => f.id === +id);
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = '<div style="font-size:30px">' + f.e + '</div><div class="nm">' + f.name + '</div><div class="ct">×' + inv[id] + ' — دوس تاكل</div>';
+    d.onclick = () => {
+      inv[id]--;
+      hearts = Math.min(heartsMax, hearts + f.heal); updHearts();
+      toast(f.e + ' ' + f.name + '! ❤️ + ' + (f.heal >= 99 ? 'كامل' : f.heal));
+      save(); openBag();
+    };
+    g.appendChild(d);
+  }
   if (!ids.length) g.innerHTML = '<div class="empty">الحقيبة فاضية، احفر بالمعول ⛏️ عشان تجمع مواد</div>';
   for (const id of ids) {
     const b = BID[id]; if (!b) continue;
@@ -273,7 +379,7 @@ function spawnPlayer() {
   const gx = 40, gy = groundAt(40);
   player = { gx: gx * CELL + CELL / 2, gy: (gy - 2) * CELL, vy: 0, onGround: false, face: -1, hurtCd: 0, walk: 0 };
   cam.x = player.gx - W / 2; cam.y = player.gy - H / 2;
-  zombies = []; hearts = 5; updHearts();
+  zombies = []; hearts = heartsMax; updHearts(); updCoins();
 }
 
 function drawHuman(x, y, o) {
@@ -316,6 +422,11 @@ function drawHuman(x, y, o) {
   ctx.beginPath(); ctx.arc(0, -84 * u, 13 * u, 0, 7); ctx.fill();
   if (o.glow) ctx.stroke();
   if (o.hair) { ctx.fillStyle = o.hair; ctx.beginPath(); ctx.arc(0, -88 * u, 12 * u, Math.PI, 0); ctx.fill(); }
+  if (o.cap) {
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(0, -89 * u, 13 * u, Math.PI, 0); ctx.fill();
+    ctx.fillRect(0, -91 * u, 20 * u, 5 * u);
+  }
   // eyes
   ctx.fillStyle = o.eye || '#222';
   ctx.fillRect(3 * u, -87 * u, 3.4 * u, 4.5 * u);
@@ -359,7 +470,7 @@ function tap(px, py) {
   if (!playing || mapOpen) return;
   if (mode === 'sword') {
     for (const z of zombies) {
-      if (Math.hypot(z.x - cam.x - px, z.y + CELL - cam.y - py) < 90) { z.dead = true; z.fadeT = 0; return; }
+      if (Math.hypot(z.x - cam.x - px, z.y + CELL - cam.y - py) < 90) { z.dead = true; z.fadeT = 0; questEvent('zombie'); return; }
     }
     return;
   }
@@ -370,11 +481,12 @@ function tap(px, py) {
     if (!id || id === 7) return;
     const need = BID[id].hits;
     const k = c.gx + ',' + c.gy;
-    digHits[k] = (digHits[k] || 0) + 1;
+    digHits[k] = (digHits[k] || 0) + PICKS[pickLevel].power;
     if (digHits[k] >= need) {
       world[c.gy][c.gx] = 0;
       delete digHits[k];
       addToInv(id);
+      questEvent('dig', id);
     }
     return;
   }
@@ -385,6 +497,7 @@ function tap(px, py) {
   if (c.gx * CELL < pr.x + pr.w && (c.gx + 1) * CELL > pr.x && c.gy * CELL < pr.y + pr.h && (c.gy + 1) * CELL > pr.y) return;
   world[c.gy][c.gx] = mat;
   inv[mat]--;
+  questEvent('place');
   updHotbar(); save();
 }
 
@@ -394,14 +507,146 @@ document.getElementById('startBtn').onclick = () => {
   world = load() || (newWorld(), world);
   spawnPlayer();
   document.getElementById('start').classList.add('hidden');
-  for (const id of ['hearts', 'topbar', 'hotbar', 'padL', 'toolcol']) document.getElementById(id).classList.remove('hidden');
-  updTools(); updHearts();
+  for (const id of ['hearts', 'coins', 'topbar', 'hotbar', 'padL', 'toolcol']) document.getElementById(id).classList.remove('hidden');
+  ensureQuests(); updTools(); updHearts(); updCoins();
 };
 document.getElementById('againBtn').onclick = () => {
   document.getElementById('over').classList.add('hidden');
   spawnPlayer();
   playing = true;
 };
+
+// ---------- quests ----------
+function ensureQuests() {
+  if (!quests.active.length && quests.done.length >= QUEST_DEFS.length) quests.done = []; // cycle restarts
+  while (quests.active.length < 3) {
+    const next = QUEST_DEFS.find(q => !quests.active.includes(q.id) && !quests.done.includes(q.id));
+    if (!next) break;
+    quests.active.push(next.id);
+  }
+}
+function questEvent(type, mat) {
+  let changed = false;
+  for (const qid of quests.active.slice()) {
+    const q = QUEST_DEFS.find(q => q.id === qid);
+    if (!q || q.type !== type) continue;
+    if (type === 'dig' && q.mat !== mat) continue;
+    quests.prog[qid] = (quests.prog[qid] || 0) + 1;
+    if (quests.prog[qid] >= q.need) {
+      quests.active = quests.active.filter(a => a !== qid);
+      quests.done.push(qid);
+      coins += q.coins;
+      updCoins();
+      toast('📜 مهمة خلصت: ' + q.txt + ' — 🪙 +' + q.coins);
+    }
+    changed = true;
+  }
+  if (changed) { ensureQuests(); save(); }
+}
+const questsEl = document.getElementById('quests');
+function openQuests() {
+  ensureQuests();
+  const b = document.getElementById('questBody');
+  b.innerHTML = '';
+  for (const qid of quests.active) {
+    const q = QUEST_DEFS.find(q => q.id === qid);
+    const p = Math.min(quests.prog[qid] || 0, q.need);
+    const d = document.createElement('div');
+    d.className = 'qitem';
+    d.innerHTML = '<div class="t">' + q.txt + '</div><div class="bar"><i style="width:' + Math.round(p / q.need * 100) + '%"></i></div><div class="r">' + p + '/' + q.need + ' — الجايزة 🪙 ' + q.coins + '</div>';
+    b.appendChild(d);
+  }
+  if (!quests.active.length) b.innerHTML = '<div class="empty">كل المهام خلصت، برافو! 🎉</div>';
+  questsEl.classList.remove('hidden');
+}
+document.getElementById('questBtn').onclick = openQuests;
+document.getElementById('questClose').onclick = () => questsEl.classList.add('hidden');
+
+// ---------- shop ----------
+const shopEl = document.getElementById('shop');
+function shopRow(icon, name, ds, btnTxt, owned, cb) {
+  const d = document.createElement('div');
+  d.className = 'shopitem';
+  d.innerHTML = '<div class="ic">' + icon + '</div><div class="inf"><div class="nm">' + name + '</div><div class="ds">' + ds + '</div></div>';
+  const b = document.createElement('button');
+  b.textContent = btnTxt;
+  if (owned) b.className = 'owned';
+  b.onclick = cb;
+  d.appendChild(b);
+  return d;
+}
+function openShop() {
+  const b = document.getElementById('shopBody');
+  b.innerHTML = '';
+  const sec = t => { const d = document.createElement('div'); d.className = 'shopsec'; d.textContent = t; b.appendChild(d); };
+  sec('⛏️ أدوات التنقيب');
+  PICKS.forEach((pk, i) => {
+    const owned = pickLevel >= i;
+    b.appendChild(shopRow(pk.e, pk.name, pk.ds, owned ? 'عندك' : '🪙 ' + pk.price, owned, () => {
+      if (pickLevel >= i) return;
+      if (coins < pk.price) return toast('مش معاك عملات كفاية 🪙');
+      coins -= pk.price; pickLevel = i;
+      updCoins(); toast(pk.e + ' اشتريت ' + pk.name + '!');
+      save(); openShop();
+    }));
+  });
+  sec('👕 ملابس');
+  SHIRTS.forEach(sh => {
+    const owned = ownedShirts.includes(sh.c);
+    const wearing = shirt === sh.c;
+    b.appendChild(shopRow('👕', sh.name, wearing ? 'لابسه دلوقتي' : owned ? 'في الدولاب' : '', wearing ? 'لابسه' : owned ? 'البسه' : '🪙 ' + sh.price, wearing, () => {
+      if (wearing) return;
+      if (!owned) {
+        if (coins < sh.price) return toast('مش معاك عملات كفاية 🪙');
+        coins -= sh.price; ownedShirts.push(sh.c);
+      }
+      shirt = sh.c;
+      updCoins(); toast('👕 لبست ' + sh.name);
+      save(); openShop();
+    }));
+  });
+  b.appendChild(shopRow('🧢', 'قبعة حمرا', capOn ? 'لابسها دلوقتي' : ownedCaps ? 'في الدولاب' : '', capOn ? 'لابسها' : ownedCaps ? 'البسها' : '🪙 40', capOn, () => {
+    if (capOn) return;
+    if (!ownedCaps) {
+      if (coins < 40) return toast('مش معاك عملات كفاية 🪙');
+      coins -= 40; ownedCaps = true;
+    }
+    capOn = true;
+    updCoins(); toast('🧢 لبست القبعة');
+    save(); openShop();
+  }));
+  sec('🍎 أكل وصحة');
+  FOODS.forEach(f => {
+    b.appendChild(shopRow(f.e, f.name, 'بترجع ' + (f.heal >= 99 ? 'كل القلوب' : f.heal + ' ❤️') + ' — بتتحط في الحقيبة', '🪙 ' + f.price, false, () => {
+      if (coins < f.price) return toast('مش معاك عملات كفاية 🪙');
+      coins -= f.price;
+      inv[f.id] = (inv[f.id] || 0) + 1;
+      updCoins(); toast(f.e + ' اشتريت ' + f.name + '، في الحقيبة');
+      save(); openShop();
+    }));
+  });
+  if (heartsMax < 8) {
+    b.appendChild(shopRow('❤️', 'قلب إضافي دائم', 'أقصى قلوب يزيد 1 (' + heartsMax + '/8)', '🪙 150', false, () => {
+      if (coins < 150) return toast('مش معاك عملات كفاية 🪙');
+      coins -= 150; heartsMax++; hearts = heartsMax;
+      updHearts(); updCoins(); toast('❤️ صحتك زادت!');
+      save(); openShop();
+    }));
+  }
+  sec('🧱 بلوكات');
+  [[1, '10 أرض', 10], [2, '10 طين', 15], [3, '10 حجر', 30], [4, '10 خشب', 25], [5, '10 ورق شجر', 20], [6, '10 رمل', 15]].forEach(([mat, nm, pr]) => {
+    b.appendChild(shopRow('🧱', nm, 'بيتحطوا في الحقيبة', '🪙 ' + pr, false, () => {
+      if (coins < pr) return toast('مش معاك عملات كفاية 🪙');
+      coins -= pr;
+      for (let i = 0; i < 10; i++) addToInv(mat);
+      updCoins(); toast('🧱 اشتريت ' + nm);
+      save(); openShop();
+    }));
+  });
+  shopEl.classList.remove('hidden');
+}
+document.getElementById('shopBtn').onclick = openShop;
+document.getElementById('shopClose').onclick = () => shopEl.classList.add('hidden');
 
 // ---------- main loop ----------
 let last = performance.now();
@@ -546,8 +791,8 @@ function loop(now) {
   // player (bigger, bright outline so it stands out)
   if (player) {
     drawHuman(player.gx - cam.x, player.gy + CELL * 1.8 - cam.y, {
-      skin: '#f2c89b', shirt: '#1f6fd6', pants: '#24405e', hair: '#3b2a1a',
-      face: player.face, walk: player.walk, glow: true
+      skin: '#f2c89b', shirt: shirt, pants: '#24405e', hair: '#3b2a1a',
+      face: player.face, walk: player.walk, glow: true, cap: capOn
     });
   }
   // night tint
@@ -570,6 +815,9 @@ if (location.search.includes('play=1')) document.getElementById('startBtn').oncl
 const mtod = location.search.match(/tod=([0-9.]+)/); if (mtod && player) timeOfDay = parseFloat(mtod[1]);
 if (location.search.includes('ztest=1') && player) { const gy = groundAt(Math.floor(player.gx / CELL) + 6); zombies.push({ x: player.gx + 6 * CELL, y: (gy - 2) * CELL, vy: 0, knock: 0, walk: 0 }); }
 if (location.search.includes('map=1')) setTimeout(() => document.getElementById('mapBtn').onclick(), 300);
+if (location.search.includes('shop=1')) setTimeout(() => { coins = 300; updCoins(); document.getElementById('shopBtn').onclick(); }, 300);
+if (location.search.includes('quests=1')) setTimeout(() => { quests.prog['dirt15'] = 9; document.getElementById('questBtn').onclick(); }, 300);
+if (location.search.includes('rich=1')) setTimeout(() => { inv[2]=23; inv[4]=8; inv[101]=2; hotbar=[2,4,0,0,0,0]; updHotbar(); coins=145; pickLevel=2; shirt='#c0392b'; capOn=true; updCoins(); document.getElementById('bagBtn').onclick(); }, 300);
 </script>
 </body>
 </html>
