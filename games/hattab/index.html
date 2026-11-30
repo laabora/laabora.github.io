@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>الحطّاب | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#386641; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:17px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,50,26,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#386641; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="best">أحسن نتيجة: 0</span></div>
+<div id="overlay">
+  <h1>الحطّاب</h1>
+  <p id="howto">دوس يمين أو شمال عشان تقطع الشجرة من الناحية دي! خد بالك من الفروع — لو فرع نزل على دماغك تخسر. كل قطعة بتزود وقتك شوية!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('hattab_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let segments, score, side, energy, playing = false, flying = [], shake = 0;
+function rndSeg(){ const r = Math.random(); return r < 0.55 ? 0 : r < 0.78 ? 1 : -1; }
+function reset(){
+  segments = [];
+  for (let i = 0; i < 9; i++) segments.push(i < 2 ? 0 : rndSeg());
+  score = 0; energy = 1; side = 1; flying = [];
+  scoreEl.textContent = '0';
+}
+function chop(dir){
+  if (!playing) return;
+  side = dir;
+  const top = segments.shift();
+  segments.push(rndSeg());
+  flying.push({ x: W/2, y: H*0.62, vx: dir * 8, vy: -6, rot: 0 });
+  score++; scoreEl.textContent = score;
+  energy = Math.min(energy + 0.045, 1);
+  shake = 5;
+  if (segments[1] === dir){
+    playing = false;
+    if (score > best){ best = score; localStorage.setItem('hattab_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+    else msg.textContent = 'الفرع نزل على دماغك! نقطتك: ' + score;
+    startBtn.textContent = 'العب تاني';
+    overlay.classList.remove('hidden');
+  }
+}
+c.addEventListener('pointerdown', e => { if (playing) chop(e.clientX > W/2 ? 1 : -1); });
+function step(){
+  if (!playing) return;
+  energy -= 0.0022 + score*0.00001;
+  if (energy <= 0){
+    energy = 0; playing = false;
+    if (score > best){ best = score; localStorage.setItem('hattab_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+    else msg.textContent = 'خلص الوقود! نقطتك: ' + score;
+    startBtn.textContent = 'العب تاني';
+    overlay.classList.remove('hidden');
+  }
+  if (shake > 0) shake--;
+  for (let i = flying.length - 1; i >= 0; i--){
+    const f = flying[i]; f.x += f.vx; f.y += f.vy; f.vy += 0.5; f.rot += 0.2;
+    if (f.y > H + 60) flying.splice(i,1);
+  }
+}
+function draw(){
+  x.fillStyle = '#6a994e'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#a7c957';
+  x.beginPath(); x.arc(W*0.15, H*0.12, 50, 0, 7); x.fill();
+  x.fillStyle = '#386641'; x.fillRect(0, H*0.82, W, H*0.18);
+  const segH = H*0.1, baseY = H*0.82;
+  for (let i = 0; i < segments.length; i++){
+    const y = baseY - (i+1)*segH + (shake ? (Math.random()-0.5)*shake : 0);
+    x.fillStyle = '#8a5a2b';
+    x.fillRect(W/2 - W*0.09, y, W*0.18, segH);
+    x.fillStyle = 'rgba(0,0,0,.15)';
+    x.fillRect(W/2 - W*0.09, y, W*0.18, 4);
+    if (segments[i] !== 0){
+      const dir = segments[i];
+      x.fillStyle = '#588157';
+      const bx = dir === 1 ? W/2 + W*0.09 : W/2 - W*0.09 - W*0.2;
+      x.fillRect(bx, y + segH*0.2, W*0.2, segH*0.35);
+      x.beginPath(); x.arc(dir === 1 ? bx + W*0.2 : bx, y + segH*0.37, segH*0.3, 0, 7); x.fill();
+    }
+  }
+  for (const f of flying){
+    x.save(); x.translate(f.x, f.y); x.rotate(f.rot);
+    x.fillStyle = '#8a5a2b'; x.fillRect(-W*0.09, -segH/2, W*0.18, segH);
+    x.restore();
+  }
+  const px = side === 1 ? W/2 + W*0.26 : W/2 - W*0.26;
+  x.font = '56px serif'; x.textAlign = 'center';
+  x.save(); x.translate(px, H*0.76); if (side === -1) x.scale(-1,1);
+  x.fillText('🪓', 0, 0);
+  x.restore();
+  x.fillStyle = '#222'; x.fillRect(W*0.1, H*0.07, W*0.8, 12);
+  x.fillStyle = energy > 0.3 ? '#ffd75e' : '#e63946';
+  x.fillRect(W*0.1, H*0.07, W*0.8*energy, 12);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

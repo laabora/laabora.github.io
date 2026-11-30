@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صانع الكشري | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#5c3d2e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #app { height:100%; display:flex; flex-direction:column; color:#fff; padding:10px; }
+  #hud { display:flex; justify-content:space-between; font-size:16px; font-weight:700; padding:4px 6px; }
+  #order { background:#fff3d6; color:#5c3d2e; border-radius:16px; padding:14px; margin-top:10px; text-align:center; }
+  #order .customer { font-size:44px; }
+  #order .items { font-size:30px; letter-spacing:4px; margin-top:6px; min-height:40px; }
+  #bowl { text-align:center; font-size:54px; min-height:100px; margin-top:8px; }
+  #bowl .stack { font-size:30px; letter-spacing:2px; min-height:40px; }
+  #ingredients { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:auto; padding-bottom:10px; }
+  .ing { background:#7a4f3a; border:0; border-radius:14px; font-size:34px; padding:14px 0; cursor:pointer; color:#fff; font-family:inherit; }
+  .ing span { display:block; font-size:12px; margin-top:2px; }
+  .ing:active { transform:scale(.93); background:#8d5f47; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(45,28,20,.95); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  .mbtn { background:#ffd75e; color:#5c3d2e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .mbtn:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><span id="score">0 جنيه</span><span id="time">٩٠</span></div>
+  <div id="order"><div class="customer">🧕</div><div>عايز: <span class="items"></span></div></div>
+  <div id="bowl">🥣<div class="stack"></div></div>
+  <div id="ingredients"></div>
+</div>
+<div id="overlay">
+  <h1>صانع الكشري</h1>
+  <p id="howto">الزبون يطلب كشري بالحاجات اللي هو عايزها بالترتيب — دوس على المكونات الصح بالترتيب! غلطة ترمي الطبق. كل طبق صح بفلوس. عندك ٩٠ ثانية!</p>
+  <div id="msg"></div>
+  <button class="mbtn" id="start">ابدأ</button>
+</div>
+<script>
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const orderItems = document.querySelector('#order .items'), customerEl = document.querySelector('#order .customer');
+const stackEl = document.querySelector('#bowl .stack'), ingEl = document.getElementById('ingredients');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+const ING = [['🍚','رز'],['🍝','مكرونة'],['🫘','عدس'],['🍝','شعرية'],['🧅','بصل'],['🌶️','شطة'],['🫗','دقة']];
+const CUSTOMERS = ['🧕','👨','👵','👧','🧔','👩'];
+let order, progress, score, timeLeft, playing = false, tick = null, best = +(localStorage.getItem('koshary_best')||0);
+ING.forEach(([e, n], i) => {
+  const b = document.createElement('button');
+  b.className = 'ing'; b.innerHTML = e + '<span>' + n + '</span>';
+  b.addEventListener('pointerdown', () => addIng(i));
+  ingEl.appendChild(b);
+});
+function newOrder(){
+  const len = Math.min(3 + Math.floor(score/25), 6);
+  order = [];
+  for (let i = 0; i < len; i++) order.push(Math.floor(Math.random()*ING.length));
+  progress = 0;
+  customerEl.textContent = CUSTOMERS[Math.floor(Math.random()*CUSTOMERS.length)];
+  renderOrder(); renderStack();
+}
+function renderOrder(){
+  orderItems.innerHTML = order.map((v, i) => i < progress ? '<s style="opacity:.5">' + ING[v][0] + '</s>' : ING[v][0]).join(' ');
+}
+function renderStack(){ stackEl.textContent = order.slice(0, progress).map(v => ING[v][0]).join(''); }
+function addIng(i){
+  if (!playing) return;
+  if (i === order[progress]){
+    progress++;
+    if (progress >= order.length){
+      const gain = 5 + order.length * 3;
+      score += gain; scoreEl.textContent = score + ' جنيه';
+      newOrder();
+    } else { renderOrder(); renderStack(); }
+  } else {
+    progress = 0; renderOrder(); renderStack();
+    stackEl.textContent = '❌';
+    setTimeout(() => { if (playing) renderStack(); }, 400);
+  }
+}
+function startGame(){
+  score = 0; timeLeft = 90; scoreEl.textContent = '0 جنيه'; timeEl.textContent = '٩٠';
+  playing = true; overlay.classList.add('hidden');
+  newOrder();
+  clearInterval(tick);
+  tick = setInterval(() => {
+    timeLeft--; timeEl.textContent = String(timeLeft);
+    if (timeLeft <= 0){
+      clearInterval(tick); playing = false;
+      if (score > best){ best = score; localStorage.setItem('koshary_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' جنيه 🏆'; }
+      else msg.textContent = 'كسبت ' + score + ' جنيه (أحسن نتيجة: ' + best + ')';
+      startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+    }
+  }, 1000);
+}
+startBtn.addEventListener('click', startGame);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>

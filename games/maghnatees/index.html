@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صيد بالمغناطيس | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1d3557; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(12,25,45,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:38px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#1d3557; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="time">٦٠</span></div>
+<div id="overlay">
+  <h1>صيد بالمغناطيس</h1>
+  <p id="howto">المغناطيس بيتأرجح — دوس في الوقت المناسب عشان تنزّله وتسحب الكنوز المعدنية! الدهب والجمجمة غالية، المصاميل رخيصة. عندك ٦٠ ثانية!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+const ITEMS = [['🔩',5,0.3],['⚙️',8,0.25],['🔑',15,0.2],['👑',40,0.08],['🪙',20,0.12],['💀',50,0.05]];
+let angle, items, state, ropeLen, grabbed, score, timeLeft, playing = false, tick = null, best = +(localStorage.getItem('maghnatees_best')||0);
+const PX = () => W/2, PY = () => H*0.12;
+function reset(){
+  angle = 0; state = 'swing'; ropeLen = 60; grabbed = null;
+  items = [];
+  for (let i = 0; i < 9; i++){
+    const roll = Math.random(); let acc = 0, item = ITEMS[0];
+    for (const it of ITEMS){ acc += it[2]; if (roll < acc){ item = it; break; } }
+    items.push({ x: 40 + Math.random()*(W-80), y: H*0.45 + Math.random()*H*0.48, e: item[0], pts: item[1] });
+  }
+  score = 0; timeLeft = 60;
+  scoreEl.textContent = '0'; timeEl.textContent = '٦٠';
+}
+c.addEventListener('pointerdown', () => { if (playing && state === 'swing') state = 'drop'; });
+function tip(){ return { x: PX() + Math.sin(angle)*ropeLen, y: PY() + Math.cos(angle)*ropeLen }; }
+function step(){
+  if (!playing) return;
+  if (state === 'swing'){ angle = Math.sin(Date.now()/600) * 1.1; }
+  else if (state === 'drop'){
+    ropeLen += 7;
+    const t = tip();
+    for (const it of items){
+      if (Math.hypot(t.x - it.x, t.y - it.y) < 30){ grabbed = it; items.splice(items.indexOf(it),1); state = 'pull'; break; }
+    }
+    if (ropeLen > H*0.95) state = 'pull';
+  } else if (state === 'pull'){
+    ropeLen -= grabbed ? (grabbed.pts > 30 ? 3 : 5) : 8;
+    if (ropeLen <= 60){
+      ropeLen = 60; state = 'swing';
+      if (grabbed){ score += grabbed.pts; scoreEl.textContent = score; grabbed = null; }
+      if (items.length < 4){
+        for (let i = 0; i < 4; i++){
+          const roll = Math.random(); let acc = 0, item = ITEMS[0];
+          for (const it of ITEMS){ acc += it[2]; if (roll < acc){ item = it; break; } }
+          items.push({ x: 40 + Math.random()*(W-80), y: H*0.45 + Math.random()*H*0.48, e: item[0], pts: item[1] });
+        }
+      }
+    }
+  }
+}
+function draw(){
+  const g = x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#457b9d'); g.addColorStop(0.4, '#1d3557'); g.addColorStop(1, '#0b1d3a');
+  x.fillStyle = g; x.fillRect(0,0,W,H);
+  x.fillStyle = '#2a3d55'; x.fillRect(0, H*0.42, W, H*0.58);
+  x.font = '30px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const it of items) x.fillText(it.e, it.x, it.y);
+  const t = tip();
+  x.strokeStyle = '#ccc'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(PX(), PY()); x.lineTo(t.x, t.y); x.stroke();
+  x.font = '28px serif';
+  x.fillText('🧲', t.x, t.y + 10);
+  if (grabbed) x.fillText(grabbed.e, t.x, t.y + 38);
+  x.font = '40px serif';
+  x.fillText('🚤', PX(), PY() - 8);
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function startGame(){
+  reset(); playing = true; overlay.classList.add('hidden');
+  clearInterval(tick);
+  tick = setInterval(() => {
+    timeLeft--; timeEl.textContent = String(timeLeft);
+    if (timeLeft <= 0){
+      clearInterval(tick); playing = false;
+      if (score > best){ best = score; localStorage.setItem('maghnatees_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+      else msg.textContent = 'جمعت ' + score + ' (أحسن نتيجة: ' + best + ')';
+      startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+    }
+  }, 1000);
+}
+startBtn.addEventListener('click', startGame);
+reset();
+if (location.search.includes('play=1')) startGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
