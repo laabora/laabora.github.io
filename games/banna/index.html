@@ -9,7 +9,8 @@
   @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
   * { margin:0; padding:0; box-sizing:border-box; }
   html, body { height:100%; overflow:hidden; background:#87c5e8; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
-  canvas { display:block; width:100vw; height:100vh; }
+  #wrap { position:fixed; top:0; left:0; width:100%; height:100%; overflow:hidden; }
+  canvas { display:block; width:100%; height:100%; }
   .hotbar { position:fixed; bottom:12px; right:50%; transform:translateX(50%); display:flex; gap:5px; background:rgba(20,16,8,.55); border-radius:14px; padding:6px; z-index:5; }
   .hotbar .slot { width:48px; height:48px; border:2px solid rgba(255,255,255,.35); border-radius:10px; background:rgba(255,255,255,.12); position:relative; cursor:pointer; display:flex; align-items:center; justify-content:center; }
   .hotbar .slot.sel { border-color:#ffd76a; background:rgba(255,255,255,.3); }
@@ -64,6 +65,7 @@
 </style>
 </head>
 <body>
+<div id="wrap">
 <canvas id="c"></canvas>
 <div class="hearts hidden" id="hearts">❤️❤️❤️❤️❤️</div>
 <div class="coins hidden" id="coins">🪙 0</div>
@@ -120,13 +122,26 @@
   <p>دوس في أي حتة عشان تقفل الخريطة</p>
 </div>
 <div class="toast" id="toast"></div>
+</div>
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-let W, H, DPR;
+let W, H, DPR, rot = false;
+const wrapEl = document.getElementById('wrap');
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth; H = window.innerHeight;
+  const pw = window.innerWidth, ph = window.innerHeight;
+  rot = ph > pw; // portrait: rotate the whole game so it is always landscape-shaped
+  W = rot ? ph : pw; H = rot ? pw : ph;
+  if (rot) {
+    wrapEl.style.width = W + 'px'; wrapEl.style.height = H + 'px';
+    wrapEl.style.left = ((pw - W) / 2) + 'px'; wrapEl.style.top = ((ph - H) / 2) + 'px';
+    wrapEl.style.transform = 'rotate(90deg)';
+  } else {
+    wrapEl.style.width = '100%'; wrapEl.style.height = '100%';
+    wrapEl.style.left = '0'; wrapEl.style.top = '0';
+    wrapEl.style.transform = '';
+  }
   canvas.width = W * DPR; canvas.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
@@ -468,6 +483,11 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('mousedown', e => tap(e.clientX, e.clientY));
 function tap(px, py) {
   if (!playing || mapOpen) return;
+  if (rot) {
+    const sx = px, sy = py;
+    px = W / 2 + (sy - window.innerHeight / 2);
+    py = H / 2 - (sx - window.innerWidth / 2);
+  }
   if (mode === 'sword') {
     for (const z of zombies) {
       if (Math.hypot(z.x - cam.x - px, z.y + CELL - cam.y - py) < 90) { z.dead = true; z.fadeT = 0; questEvent('zombie'); return; }
@@ -503,6 +523,11 @@ function tap(px, py) {
 
 // ---------- start flow ----------
 document.getElementById('startBtn').onclick = () => {
+  try {
+    if (document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock) {
+      document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
+    }
+  } catch (e) {}
   playing = true;
   world = load() || (newWorld(), world);
   spawnPlayer();
