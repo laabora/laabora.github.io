@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://marogames.github.io/sitemap.xml
