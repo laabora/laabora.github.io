@@ -184,8 +184,10 @@ function loop(now) {
     // camera follows when rising
     const threshold = H * 0.42;
     if (py < threshold + camY) {
+      // move only the camera; py stays the true world position so one-way
+      // platforms pass through going up and land coming down
       const dy = (threshold + camY) - py;
-      camY -= dy; py = threshold;
+      camY -= dy;
       maxH += dy;
       score = Math.floor(maxH / 10);
       updHud();
