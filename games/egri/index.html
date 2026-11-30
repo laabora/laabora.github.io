@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>اجري واقفز | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#7ec8e3; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:10px; right:12px; color:#14324a; text-align:right; z-index:5; }
+  #score { font-size:30px; font-weight:800; }
+  #stars { font-size:16px; font-weight:700; color:#b8860b; }
+  #best { font-size:14px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,50,74,.8); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:330px; line-height:1.7; margin-bottom:22px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#14324a; border:0; border-radius:14px; padding:14px 44px;
+    font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="stars">⭐ 0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="overlay">
+  <h1>اجري واقفز</h1>
+  <p id="howto">اقفز فوق الصناديق والصبّار، واجمع النجوم. دوس على الشاشة أو مسافة. دوسة تانية في الهوا = قفزة مزدوجة!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), starsEl = document.getElementById('stars'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+const G = () => H - 70;
+let player, obstacles, starItems, clouds, dist, stars, speed, best = +(localStorage.getItem('egri_best')||0), state = 'menu';
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+
+function reset(){
+  player = { x: 80, y: G() - 44, w: 34, h: 44, vy: 0, jumps: 0, run: 0 };
+  obstacles = []; starItems = []; dist = 0; stars = 0; speed = 5;
+  clouds = [0,1,2].map(i => ({ x: Math.random()*W, y: 40 + Math.random()*120, s: 0.6 + Math.random()*0.7 }));
+  scoreEl.textContent = '0'; starsEl.textContent = '⭐ 0';
+  spawnTimer = 60;
+}
+let spawnTimer = 60;
+function spawn(){
+  const cactus = Math.random() < 0.35;
+  obstacles.push({ x: W + 40, w: cactus ? 22 : 34, h: cactus ? 52 : 30 + Math.random()*22, cactus });
+  if (Math.random() < 0.7){
+    const n = 2 + (Math.random()*3|0);
+    for (let i = 0; i < n; i++)
+      starItems.push({ x: W + 120 + i*36, y: G() - 90 - Math.sin(i/n*Math.PI)*55, r: 10, got: false });
+  }
+}
+function jump(){
+  if (state !== 'play') return;
+  if (player.jumps < 2){ player.vy = -13.5; player.jumps++; }
+}
+function step(dt){
+  if (state !== 'play') return;
+  speed = Math.min(5 + dist/900, 11);
+  dist += speed*dt; const d = dist/50|0;
+  scoreEl.textContent = d;
+  player.vy += 0.72*dt; player.y += player.vy*dt; player.run += dt;
+  if (player.y >= G() - player.h){ player.y = G() - player.h; player.vy = 0; player.jumps = 0; }
+  spawnTimer -= speed*dt;
+  if (spawnTimer <= 0){ spawn(); spawnTimer = 55 + Math.random()*70; }
+  obstacles.forEach(o => o.x -= speed*dt);
+  obstacles = obstacles.filter(o => o.x + o.w > -20);
+  starItems.forEach(s => s.x -= speed*dt);
+  starItems.forEach(s => {
+    if (!s.got && Math.abs(player.x + player.w/2 - s.x) < 26 && Math.abs(player.y + player.h/2 - s.y) < 30){
+      s.got = true; stars++; starsEl.textContent = '⭐ ' + stars;
+    }
+  });
+  starItems = starItems.filter(s => !s.got && s.x > -20);
+  clouds.forEach(cl => { cl.x -= speed*0.15*dt; if (cl.x < -120) { cl.x = W + 60; cl.y = 40 + Math.random()*120; } });
+  for (const o of obstacles){
+    if (player.x + 6 < o.x + o.w && player.x + player.w - 6 > o.x &&
+        player.y + 6 < G() - o.h + o.h && player.y + player.h > G() - o.h + 4){
+      return gameOver(d);
+    }
+  }
+}
+function gameOver(d){
+  state = 'over';
+  if (d > best){ best = d; localStorage.setItem('egri_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = `نتيجتك: ${d} ومعاك ${stars} نجمة`;
+  howto.textContent = 'القفزة المزدوجة بتنقذك من الصبّار العالي. جرب تاني!';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function drawStar(sx, sy, r){
+  x.fillStyle = '#ffd75e'; x.beginPath();
+  for (let i = 0; i < 5; i++){
+    const a = i*4*Math.PI/5 - Math.PI/2;
+    x[i?'lineTo':'moveTo'](sx + Math.cos(a)*r, sy + Math.sin(a)*r);
+  }
+  x.closePath(); x.fill();
+}
+function draw(){
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#8fd4ee'); bg.addColorStop(0.7, '#cdeef8'); bg.addColorStop(1, '#e8f7e0');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  // sun
+  x.fillStyle = '#ffdf6b'; x.beginPath(); x.arc(W - 80, 80, 34, 0, 7); x.fill();
+  clouds.forEach(cl => {
+    x.fillStyle = 'rgba(255,255,255,.9)';
+    x.beginPath();
+    x.arc(cl.x, cl.y, 20*cl.s, 0, 7); x.arc(cl.x + 22*cl.s, cl.y + 4, 15*cl.s, 0, 7); x.arc(cl.x - 22*cl.s, cl.y + 5, 14*cl.s, 0, 7);
+    x.fill();
+  });
+  // ground
+  x.fillStyle = '#8a6b4a'; x.fillRect(0, G(), W, H - G());
+  x.fillStyle = '#6fbf5a'; x.fillRect(0, G(), W, 10);
+  starItems.forEach(s => { if (!s.got) drawStar(s.x, s.y, s.r); });
+  obstacles.forEach(o => {
+    if (o.cactus){
+      x.fillStyle = '#3e8e41';
+      x.fillRect(o.x, G() - o.h, o.w, o.h);
+      x.fillRect(o.x - 8, G() - o.h + 12, 8, 18);
+      x.fillRect(o.x + o.w, G() - o.h + 6, 8, 16);
+    } else {
+      x.fillStyle = '#a0522d';
+      x.fillRect(o.x, G() - o.h, o.w, o.h);
+      x.fillStyle = 'rgba(0,0,0,.15)';
+      x.fillRect(o.x, G() - o.h, o.w, 5);
+    }
+  });
+  // player (little runner)
+  const p = player;
+  const bob = (state === 'play' && p.jumps === 0) ? Math.sin(p.run*0.5)*3 : 0;
+  x.fillStyle = '#e05656';
+  x.beginPath(); x.roundRect(p.x, p.y + bob, p.w, p.h - 12, 8); x.fill();
+  x.fillStyle = '#ffe0bd'; // head
+  x.beginPath(); x.arc(p.x + p.w/2, p.y + bob - 6, 12, 0, 7); x.fill();
+  x.fillStyle = '#14324a'; // eye
+  x.beginPath(); x.arc(p.x + p.w/2 + 4, p.y + bob - 8, 2.2, 0, 7); x.fill();
+  x.fillStyle = '#14324a'; // legs
+  const leg = Math.sin(p.run*0.5)*6;
+  x.fillRect(p.x + 6, p.y + p.h - 12 + bob, 8, 12 + (p.jumps===0? leg : 0));
+  x.fillRect(p.x + p.w - 14, p.y + p.h - 12 + bob, 8, 12 - (p.jumps===0? leg : 0));
+}
+let last = 0;
+function loop(t){ requestAnimationFrame(loop); const dt = Math.min((t-last)/16.7, 3); last = t; step(dt); draw(); }
+requestAnimationFrame(loop);
+addEventListener('pointerdown', jump);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); } });
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

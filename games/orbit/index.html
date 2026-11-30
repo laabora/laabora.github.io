@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>قفزة النجمة | مارو جيمز</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#0b1026; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:10px; right:12px; color:#fff; text-align:right; z-index:5; }
+  #score { font-size:34px; font-weight:800; }
+  #best { font-size:14px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(8,12,32,.85); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:330px; line-height:1.7; margin-bottom:22px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#7ee0ff; margin-bottom:14px; }
+  button { background:#7ee0ff; color:#0b1026; border:0; border-radius:14px; padding:14px 44px;
+    font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="overlay">
+  <h1>قفزة النجمة</h1>
+  <p id="howto">إنت نجمة صغيرة بتلف حوالين كوكب. دوس في اللحظة الصح عشان تنطلق في خط مستقيم وتمسك في الكوكب اللي بعده. لو فوّت، هتضيع في الفضاء.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start'), howto = document.getElementById('howto');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+let score, best = +(localStorage.getItem('orbit_best')||0), state = 'menu';
+let planets, cur, ang, fly, trail;
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+const COLORS = ['#e0885a','#5ab8e0','#9de05a','#c05ae0','#e0c35a','#5ae0a8'];
+
+function reset(){
+  score = 0; scoreEl.textContent = '0';
+  planets = [{ x: W/2, y: H*0.62, r: 46, c: COLORS[0] }];
+  addPlanet();
+  cur = 0; ang = 0; fly = null; trail = [];
+}
+function addPlanet(){
+  const p = planets[planets.length-1];
+  const r = 34 + Math.random()*22;
+  let nx, ny, tries = 0;
+  do {
+    const a = Math.random()*Math.PI*2;
+    const d = 170 + Math.random()*120;
+    nx = p.x + Math.cos(a)*d; ny = p.y + Math.sin(a)*d;
+    tries++;
+  } while ((nx < 70 || nx > W-70 || ny < 90 || ny > H-140) && tries < 30);
+  nx = Math.max(70, Math.min(W-70, nx)); ny = Math.max(90, Math.min(H-140, ny));
+  planets.push({ x: nx, y: ny, r, c: COLORS[planets.length % COLORS.length] });
+}
+function starPos(){
+  const p = planets[cur];
+  return { x: p.x + Math.cos(ang)*(p.r+14), y: p.y + Math.sin(ang)*(p.r+14) };
+}
+function launch(){
+  if (state !== 'play' || fly) return;
+  const p = planets[cur];
+  const s = starPos();
+  const tx = -Math.sin(ang), ty = Math.cos(ang); // tangent
+  const v = Math.min(4.2 + score*0.15, 9);
+  fly = { x: s.x, y: s.y, vx: tx*v, vy: ty*v };
+  trail = [];
+}
+function step(dt){
+  if (fly){
+    fly.x += fly.vx*dt; fly.y += fly.vy*dt;
+    trail.push({ x: fly.x, y: fly.y, a: 1 });
+    trail.forEach(t => t.a -= 0.03*dt); trail = trail.filter(t => t.a > 0);
+    const n = planets[cur+1];
+    const d = Math.hypot(fly.x-n.x, fly.y-n.y);
+    if (d < n.r + 12){
+      cur++;
+      score++; scoreEl.textContent = score;
+      ang = Math.atan2(fly.y-n.y, fly.x-n.x);
+      fly = null;
+      if (planets.length - cur < 3) addPlanet();
+      return;
+    }
+    if (fly.x < -80 || fly.x > W+80 || fly.y < -80 || fly.y > H+80) gameOver();
+  } else if (state === 'play'){
+    ang += (0.045 + Math.min(score*0.0015, 0.04)) * dt;
+  }
+}
+function gameOver(){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('orbit_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'نتيجتك: ' + score;
+  howto.textContent = 'الخط المنقّط هو خط انطلاقك. دوس لما يبقى رايح للكوكب اللي بعده بالظبط.';
+  startBtn.textContent = 'العب تاني';
+  setTimeout(() => overlay.classList.remove('hidden'), 500);
+}
+function draw(){
+  x.fillStyle = '#0b1026'; x.fillRect(0,0,W,H);
+  x.fillStyle = 'rgba(255,255,255,.6)';
+  for (let i = 0; i < 60; i++){ x.fillRect((i*83)%W, (i*47)%H, 1.6, 1.6); }
+  planets.forEach((p, i) => {
+    if (i < cur) return;
+    const g = x.createRadialGradient(p.x-p.r/3, p.y-p.r/3, p.r/6, p.x, p.y, p.r);
+    g.addColorStop(0, '#fff3'); g.addColorStop(0.2, p.c); g.addColorStop(1, p.c);
+    x.fillStyle = g;
+    x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
+    if (i === cur+1 && !fly){ // dashed catch ring
+      x.strokeStyle = 'rgba(126,224,255,.5)'; x.setLineDash([6,8]); x.lineWidth = 2;
+      x.beginPath(); x.arc(p.x, p.y, p.r+12, 0, 7); x.stroke(); x.setLineDash([]);
+    }
+  });
+  trail.forEach(t => { x.fillStyle = `rgba(255,235,150,${t.a})`; x.beginPath(); x.arc(t.x, t.y, 3, 0, 7); x.fill(); });
+  const s = fly ? fly : starPos();
+  // aim line
+  if (!fly && state === 'play'){
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.setLineDash([4,10]); x.lineWidth = 2;
+    x.beginPath(); x.moveTo(s.x, s.y);
+    x.lineTo(s.x - Math.sin(ang)*90, s.y + Math.cos(ang)*90); x.stroke(); x.setLineDash([]);
+  }
+  // star
+  x.save(); x.translate(s.x, s.y);
+  x.fillStyle = '#ffe97a';
+  x.beginPath();
+  for (let i = 0; i < 5; i++){
+    const a = i*4*Math.PI/5 - Math.PI/2;
+    x[i?'lineTo':'moveTo'](Math.cos(a)*9, Math.sin(a)*9);
+    const b = a + 2*Math.PI/5;
+  }
+  x.closePath(); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 0, 3.5, 0, 7); x.fill();
+  x.restore();
+}
+let last = 0;
+function loop(t){ requestAnimationFrame(loop); const dt = Math.min((t-last)/16.7, 3); last = t; step(dt); draw(); }
+requestAnimationFrame(loop);
+function act(){ launch(); }
+addEventListener('pointerdown', act);
+addEventListener('keydown', e => { if (e.code === 'Space'){ e.preventDefault(); act(); } });
+startBtn.addEventListener('click', e => { e.stopPropagation(); overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+</script>
+</body>
+</html>

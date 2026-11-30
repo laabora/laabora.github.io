@@ -1,4 +1,4 @@
-const CACHE = 'maro-games-v1';
+const CACHE = 'maro-games-v2';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -11,6 +11,12 @@ const PRECACHE = [
   '/img/toto.jpg',
   '/img/bubbles.jpg',
   '/img/farm.jpg',
+  '/img/borg.jpg',
+  '/img/orbit.jpg',
+  '/img/egri.jpg',
+  '/games/borg/index.html',
+  '/games/orbit/index.html',
+  '/games/egri/index.html',
   '/games/fakkar/index.html',
   '/games/ghorfa/index.html',
   '/games/ghorfa/three.min.js'
