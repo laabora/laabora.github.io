@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>الدائرة الملونة | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#121212; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(8,8,8,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#121212; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="best">أحسن نتيجة: 0</span></div>
+<div id="overlay">
+  <h1>الدائرة الملونة</h1>
+  <p id="howto">السهم بيلف حوالين الدائرة! دوس لما السهم يكون واقف على اللون المطلوب اللي في النص. كل إجابة صح نقطة والسهم بيسرّع. غلطة واحدة وتخسر!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+const COLORS = ['#e63946','#ffd75e','#2a9d8f','#457b9d'];
+const NAMES = ['الأحمر','الأصفر','الأخضر','الأزرق'];
+let best = +(localStorage.getItem('daera_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let angle, speed, target, score, playing = false;
+function reset(){ angle = 0; speed = 0.03; score = 0; target = Math.floor(Math.random()*4); scoreEl.textContent = '0'; }
+c.addEventListener('pointerdown', () => {
+  if (!playing) return;
+  const seg = Math.floor(((angle % (Math.PI*2)) / (Math.PI*2)) * 4);
+  if (seg === target){
+    score++; scoreEl.textContent = score;
+    speed = Math.min(0.03 + score*0.0035, 0.11) * (Math.random() < 0.3 ? -1 : 1);
+    if (speed < 0 && Math.abs(speed) < 0.03) speed = -0.03;
+    let nt; do { nt = Math.floor(Math.random()*4); } while (nt === target);
+    target = nt;
+  } else {
+    playing = false;
+    if (score > best){ best = score; localStorage.setItem('daera_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+    else msg.textContent = 'غلط! نقطتك: ' + score;
+    startBtn.textContent = 'العب تاني';
+    overlay.classList.remove('hidden');
+  }
+});
+function step(){ if (playing) angle = (angle + speed + Math.PI*2) % (Math.PI*2); }
+function draw(){
+  x.fillStyle = '#121212'; x.fillRect(0,0,W,H);
+  const cx = W/2, cy = H*0.42, R = Math.min(W*0.34, H*0.24);
+  for (let i = 0; i < 4; i++){
+    x.fillStyle = COLORS[i];
+    x.beginPath(); x.moveTo(cx, cy);
+    x.arc(cx, cy, R, i*Math.PI/2, (i+1)*Math.PI/2);
+    x.closePath(); x.fill();
+  }
+  x.fillStyle = '#121212';
+  x.beginPath(); x.arc(cx, cy, R*0.55, 0, 7); x.fill();
+  x.fillStyle = COLORS[target];
+  x.beginPath(); x.arc(cx, cy, R*0.3, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 20px Tahoma'; x.textAlign = 'center';
+  x.fillText(NAMES[target], cx, cy + 7);
+  x.save(); x.translate(cx, cy); x.rotate(angle);
+  x.strokeStyle = '#fff'; x.lineWidth = 5; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(0, -R - 44); x.lineTo(0, -R + 6); x.stroke();
+  x.fillStyle = '#fff';
+  x.beginPath(); x.moveTo(0, -R + 4); x.lineTo(-12, -R - 14); x.lineTo(12, -R - 14); x.closePath(); x.fill();
+  x.restore();
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

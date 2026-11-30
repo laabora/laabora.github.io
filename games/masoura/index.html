@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>وصّل المواسير | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#0f4c5c; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(8,40,50,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:38px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#0f4c5c; border:0; border-radius:14px; padding:14px 34px; font-size:19px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="lvl">مستوى ١</span><span id="moves">لفات: 0</span></div>
+<div id="overlay">
+  <h1>وصّل المواسير</h1>
+  <p id="howto">دوس على المواسير عشان تلفّها ووصّل المية من الصنبور 🚰 للوردة 🌻! كل مستوى أصعب. كمّل بأقل لفات!</p>
+  <div id="msg"></div>
+  <button id="b1">مستوى سهل</button>
+  <button id="b2">مستوى صعب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const lvlEl = document.getElementById('lvl'), movesEl = document.getElementById('moves');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+let W, H, dpr, N, CELL, OX, OY;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  CELL = Math.min(W*0.9, H*0.6)/N; OX = (W - CELL*N)/2; OY = H*0.18; }
+let grid, moves, playing = false, best = +(localStorage.getItem('masoura_best')||0);
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
+function conns(t){ return [t & 1, t & 2, t & 4, t & 8].map(v => !!v); }
+function buildPath(diff){
+  N = diff === 1 ? 4 : 5;
+  let r = 0, cc = 0, dir = 1;
+  const cells = [[r, cc]];
+  while (r < N-1 || cc < N-1){
+    const opts = [];
+    if (cc < N-1) opts.push(1);
+    if (r < N-1) opts.push(2);
+    dir = opts[Math.floor(Math.random()*opts.length)];
+    if (dir === 1) cc++; else r++;
+    cells.push([r, cc]);
+  }
+  grid = [];
+  for (let i = 0; i < N; i++) grid.push(new Array(N).fill(0));
+  let prev = null;
+  cells.forEach(([r, cc], i) => {
+    let v = 0;
+    if (prev){
+      const dr = r - prev[0], dc = cc - prev[1];
+      const back = dr === 1 ? 0 : dr === -1 ? 2 : dc === 1 ? 3 : 1;
+      v |= (1 << back);
+    }
+    const nxt = cells[i+1];
+    if (nxt){
+      const dr = nxt[0] - r, dc = nxt[1] - cc;
+      const fwd = dr === 1 ? 2 : dr === -1 ? 0 : dc === 1 ? 1 : 3;
+      v |= (1 << fwd);
+    }
+    grid[r][cc] = v;
+    prev = [r, cc];
+  });
+  const extra = diff === 2 ? 4 : 2;
+  for (let i = 0; i < extra; i++){
+    const r = Math.floor(Math.random()*N), cc = Math.floor(Math.random()*N);
+    if (grid[r][cc] === 0) grid[r][cc] = [3,6,12,9,10,5][Math.floor(Math.random()*6)];
+  }
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++){
+    if (grid[r][cc]){
+      const spins = Math.floor(Math.random()*3);
+      for (let k = 0; k < spins; k++) grid[r][cc] = rotateCW(grid[r][cc]);
+    }
+  }
+  if (isSolved()) { const rr = Math.floor(Math.random()*N), rc = Math.floor(Math.random()*N); if (grid[rr][rc]) grid[rr][rc] = rotateCW(grid[rr][rc]); }
+}
+function rotateCW(v){
+  let out = 0;
+  if (v & 1) out |= 2;
+  if (v & 2) out |= 4;
+  if (v & 4) out |= 8;
+  if (v & 8) out |= 1;
+  return out;
+}
+function isSolved(){
+  const seen = new Set();
+  const q = [[0,0]];
+  if (!grid[0][0]) return false;
+  while (q.length){
+    const [r, cc] = q.pop();
+    const key = r+','+cc;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (r === N-1 && cc === N-1) return true;
+    const cn = conns(grid[r][cc]);
+    for (let d = 0; d < 4; d++){
+      if (!cn[d]) continue;
+      const nr = r + DIRS[d][0], nc = cc + DIRS[d][1];
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+      const opp = (d + 2) % 4;
+      if (grid[nr][nc] && conns(grid[nr][nc])[opp]) q.push([nr, nc]);
+    }
+  }
+  return false;
+}
+function startGame(diff){
+  buildPath(diff);
+  resize();
+  moves = 0; movesEl.textContent = 'لفات: 0';
+  lvlEl.textContent = diff === 1 ? 'مستوى سهل' : 'مستوى صعب';
+  playing = true; overlay.classList.add('hidden');
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  const cc = Math.floor((e.clientX - OX)/CELL), r = Math.floor((e.clientY - OY)/CELL);
+  if (r < 0 || r >= N || cc < 0 || cc >= N || !grid[r][cc]) return;
+  grid[r][cc] = rotateCW(grid[r][cc]);
+  moves++; movesEl.textContent = 'لفات: ' + moves;
+  if (isSolved()){
+    playing = false;
+    if (!best || moves < best){ best = moves; localStorage.setItem('masoura_best', best); msg.textContent = 'وصّلت المية في ' + moves + ' لفة! رقم قياسي 🏆'; }
+    else msg.textContent = 'وصّلت المية في ' + moves + ' لفة! 🎉';
+    overlay.classList.remove('hidden');
+  }
+});
+function draw(){
+  x.fillStyle = '#0f4c5c'; x.fillRect(0,0,W,H);
+  if (!grid) return;
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++){
+    const v = grid[r][cc];
+    const px = OX + cc*CELL, py = OY + r*CELL, m = CELL/2, lw = CELL*0.28;
+    if (!v) continue;
+    x.strokeStyle = '#9db4c0'; x.lineWidth = lw; x.lineCap = 'round';
+    const cn = conns(v);
+    x.beginPath();
+    if (cn[0]){ x.moveTo(px + m, py + m); x.lineTo(px + m, py - 4); }
+    if (cn[1]){ x.moveTo(px + m, py + m); x.lineTo(px + CELL + 4, py + m); }
+    if (cn[2]){ x.moveTo(px + m, py + m); x.lineTo(px + m, py + CELL + 4); }
+    if (cn[3]){ x.moveTo(px + m, py + m); x.lineTo(px - 4, py + m); }
+    x.stroke();
+    x.fillStyle = '#6c8ea0';
+    x.beginPath(); x.arc(px + m, py + m, lw*0.62, 0, 7); x.fill();
+  }
+  x.font = Math.floor(CELL*0.5) + 'px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('🚰', OX + CELL/2, OY + CELL/2);
+  x.fillText('🌻', OX + (N-1)*CELL + CELL/2, OY + (N-1)*CELL + CELL/2);
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+b1.addEventListener('click', () => startGame(1));
+b2.addEventListener('click', () => startGame(2));
+if (location.search.includes('play=1')) startGame(1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

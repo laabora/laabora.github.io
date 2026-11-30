@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>رمي السكاكين | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#2b2d42; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,22,38,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#2b2d42; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="lvl">مرحلة ١</span><span id="knives">🔪 ٥</span></div>
+<div id="overlay">
+  <h1>رمي السكاكين</h1>
+  <p id="howto">دوس عشان ترمي السكينة في الجذع اللي بيلف! لو سكينتك خبطت في سكينة قديمة تخسر. كسّر الجذع وانتقل للمرحلة اللي بعدها. كل مرحلة أسرع!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const lvlEl = document.getElementById('lvl'), knivesEl = document.getElementById('knives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let level, remaining, stuck, angle, spin, playing = false, flying = null, broken = 0, best = +(localStorage.getItem('sakakin_best')||0);
+function startLevel(l){
+  level = l; remaining = 4 + Math.min(l, 4);
+  stuck = [];
+  const pre = Math.min(l - 1, 3);
+  for (let i = 0; i < pre; i++) stuck.push(Math.random() * Math.PI * 2);
+  spin = (Math.random() < 0.5 ? 1 : -1) * (0.015 + l * 0.004);
+  lvlEl.textContent = 'مرحلة ' + l;
+  knivesEl.textContent = '🔪 ' + remaining;
+  broken = 0; flying = null;
+}
+c.addEventListener('pointerdown', () => {
+  if (!playing || flying || remaining <= 0) return;
+  flying = { y: H*0.92 };
+});
+function norm(a){ while (a < 0) a += Math.PI*2; while (a >= Math.PI*2) a -= Math.PI*2; return a; }
+function step(){
+  if (!playing) return;
+  angle += spin;
+  if (Math.random() < 0.004) spin = -spin * (0.9 + Math.random()*0.4);
+  if (flying){
+    flying.y -= 18;
+    const ty = H*0.32, R = Math.min(W*0.24, H*0.16);
+    if (flying.y <= ty + R + 30){
+      const hitAngle = norm(Math.PI/2 - angle);
+      for (const s of stuck){
+        const d = Math.abs(norm(s - hitAngle));
+        if (d < 0.22 || Math.PI*2 - d < 0.22){
+          playing = false;
+          msg.textContent = 'خبطت في سكينة! وصلت لمرحلة ' + level + ' (أحسن: ' + best + ') 💔';
+          startBtn.textContent = 'حاول تاني';
+          overlay.classList.remove('hidden');
+          return;
+        }
+      }
+      stuck.push(hitAngle);
+      flying = null;
+      remaining--; knivesEl.textContent = '🔪 ' + remaining;
+      if (remaining <= 0){
+        broken = 40;
+        if (level > best){ best = level; localStorage.setItem('sakakin_best', best); }
+        setTimeout(() => { if (playing) startLevel(level + 1); }, 700);
+      }
+    }
+  }
+  if (broken > 0) broken--;
+}
+function draw(){
+  x.fillStyle = '#2b2d42'; x.fillRect(0,0,W,H);
+  const tx = W/2, ty = H*0.32, R = Math.min(W*0.24, H*0.16);
+  if (broken > 0 && broken > 30){
+    for (const [ox, oy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+      x.fillStyle = '#8a5a2b';
+      x.beginPath(); x.arc(tx + ox*(40-broken)*4, ty + oy*(40-broken)*4, R*0.6, 0, 7); x.fill();
+    }
+  } else {
+    x.save(); x.translate(tx, ty); x.rotate(angle);
+    x.fillStyle = '#8a5a2b'; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill();
+    x.fillStyle = '#6b4423'; x.beginPath(); x.arc(0, 0, R*0.7, 0, 7); x.fill();
+    x.fillStyle = '#8a5a2b'; x.beginPath(); x.arc(0, 0, R*0.35, 0, 7); x.fill();
+    x.restore();
+    for (const s of stuck){
+      const a = s + angle;
+      const kx = tx + Math.cos(a) * (R + 12), ky = ty + Math.sin(a) * (R + 12);
+      x.save(); x.translate(kx, ky); x.rotate(a + Math.PI/2);
+      x.font = '30px serif'; x.textAlign = 'center';
+      x.fillText('🔪', 0, 0);
+      x.restore();
+    }
+  }
+  if (flying){ x.font = '34px serif'; x.textAlign = 'center'; x.fillText('🔪', W/2, flying.y); }
+  else if (remaining > 0){ x.font = '34px serif'; x.textAlign = 'center'; x.fillText('🔪', W/2, H*0.92); }
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; startLevel(1); });
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; startLevel(1); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
