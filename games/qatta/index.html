@@ -203,13 +203,6 @@ function startGame() {
   score = 0; lives = 3; elapsed = 0; spawnT = 0.4;
   fruits = []; halves = []; splats = []; particles = []; trail = [];
   comboN = 0; playing = true;
-  // seed a few fruits already in the air so the action starts instantly
-  for (let i = 0; i < 4; i++) {
-    spawnFruit(false);
-    const f = fruits[fruits.length - 1];
-    f.y = rand(H * 0.3, H * 0.85);
-    f.vy = rand(-450, -100);
-  }
   document.getElementById('start').classList.add('hidden');
   document.getElementById('over').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
@@ -309,7 +302,16 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-if (location.search.includes('play=1')) startGame();
+if (location.search.includes('play=1')) {
+  startGame();
+  // seed a few fruits already in the air (autoplay/screenshot mode)
+  for (let i = 0; i < 4; i++) {
+    spawnFruit(false);
+    const f = fruits[fruits.length - 1];
+    f.y = rand(H * 0.3, H * 0.85);
+    f.vy = rand(-450, -100);
+  }
+}
 </script>
 </body>
 </html>
