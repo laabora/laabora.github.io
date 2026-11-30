@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حامي القاعدة | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#d9c07a; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#4a3a12; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.85; }
+  .overlay { position:fixed; inset:0; background:rgba(80,62,20,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#7a8b3a,#5b6d2a); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(91,109,42,.5); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">دوس على الأهداف النازلة 🎯<br>متوصلش للقاعدة!</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🛡️ حامي القاعدة</h1>
+  <p>أهداف تدريب نازلة بالبراشوت على قاعدتك! دوس على أي هدف عشان تضربه قبل ما يوصل الأرض. لو ٥ أهداف وصلوا القاعدة، التدريب يخلص.</p>
+  <button class="btn" id="startBtn">ابدأ التدريب</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>خلص التدريب!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, GROUND;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  GROUND = H * 0.85;
+}
+window.addEventListener('resize', resize); resize();
+
+let targets, shots, score, missed, best = +(localStorage.getItem('hamy-best') || 0);
+let playing = false, spawnT, t0;
+
+function startGame() {
+  targets = []; shots = []; score = 0; missed = 0; spawnT = 0.8; playing = true; t0 = performance.now();
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('hamy-best', best); }
+  document.getElementById('finalScore').textContent = 'ضربت ' + score + ' هدف';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score) + ' · وصلوا: ' + missed + '/5';
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+function tap(x, y) {
+  if (!playing) return;
+  shots.push({ x, y, t: performance.now() });
+  for (const tg of targets) {
+    if (!tg.dead && Math.hypot(tg.x - x, tg.y - y) < 40) {
+      tg.dead = true; score++; updHud();
+      tg.boom = performance.now();
+      break;
+    }
+  }
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; tap(t.clientX, t.clientY); }, { passive: false });
+canvas.addEventListener('mousedown', e => tap(e.clientX, e.clientY));
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // desert sky
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#aee1f9'); bg.addColorStop(0.7, '#e8d9a0'); bg.addColorStop(1, '#d9c07a');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#c9a959'; ctx.fillRect(0, GROUND, W, H - GROUND);
+  // base: sandbags + flag
+  const bx = W / 2;
+  ctx.fillStyle = '#8d7a3a';
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++)
+    ctx.beginPath(), ctx.roundRect(bx - 75 + j * 50 + i * 25, GROUND - 18 * (i + 1) + 4, 46, 18, 8), ctx.fill();
+  ctx.strokeStyle = '#6d431f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(bx, GROUND - 50); ctx.lineTo(bx, GROUND - 100); ctx.stroke();
+  ctx.fillStyle = '#2e7d32';
+  ctx.beginPath(); ctx.moveTo(bx, GROUND - 100); ctx.lineTo(bx + 30, GROUND - 92); ctx.lineTo(bx, GROUND - 84); ctx.fill();
+  ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🏰', bx, GROUND - 40);
+
+  if (playing) {
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      const diff = (now - t0) / 1000;
+      targets.push({ x: 40 + Math.random() * (W - 80), y: -40, vy: 45 + Math.random() * 25 + Math.min(diff * 1.5, 90), wob: Math.random() * 7, hue: Math.floor(Math.random() * 360) });
+      spawnT = Math.max(0.6, 1.5 - diff * 0.012);
+    }
+    for (const tg of targets) {
+      if (tg.dead) continue;
+      tg.y += tg.vy * dt; tg.wob += dt * 2; tg.x += Math.sin(tg.wob) * 14 * dt;
+      if (tg.y > GROUND - 10) { tg.dead = true; missed++; updHud(); if (missed >= 5) endGame(); }
+    }
+    targets = targets.filter(t => !t.dead || (t.boom && now - t.boom < 400));
+  }
+  for (const tg of targets) {
+    if (tg.dead && tg.boom) { ctx.font = '40px serif'; ctx.fillText('💥', tg.x, tg.y); continue; }
+    if (tg.dead) continue;
+    // parachute
+    ctx.fillStyle = 'hsl(' + tg.hue + ',70%,55%)';
+    ctx.beginPath(); ctx.arc(tg.x, tg.y - 24, 22, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(tg.x - 22, tg.y - 24); ctx.lineTo(tg.x, tg.y); ctx.moveTo(tg.x + 22, tg.y - 24); ctx.lineTo(tg.x, tg.y); ctx.stroke();
+    // target dummy
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(tg.x, tg.y + 8, 14, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath(); ctx.arc(tg.x, tg.y + 8, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(tg.x, tg.y + 8, 4, 0, 7); ctx.fill();
+  }
+  // tap flashes
+  shots = shots.filter(s => now - s.t < 250);
+  for (const s of shots) {
+    const p = (now - s.t) / 250;
+    ctx.strokeStyle = 'rgba(231,76,60,' + (1 - p) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 10 + p * 30, 0, 7); ctx.stroke();
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
