@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>سلة المحترفين | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#274156; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(15,30,45,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#274156; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives" style="color:#ff6b81">♥♥♥</div></div>
+<div id="overlay">
+  <h1>سلة المحترفين</h1>
+  <p id="howto">اسحب الكورة لفوق بالصواب عشان ترميها في السلة! اتجاه السحبة بيحدد الاتجاه وطولها بيحدد القوة. كل هدف بيجيب نقطتين، والسلة بتتحرك!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('salla_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let ball, hoop, score, lives, playing = false, drag = null, swish = 0;
+function newHoop(){ hoop = { x: W*0.5 + (Math.random()-0.5)*W*0.6, y: H*0.28 + Math.random()*H*0.08, w: W*0.17, dir: Math.random()<0.5?1:-1, speed: Math.min(0.5 + score*0.12, 2.4) }; }
+function newBall(){ ball = { x: W/2, y: H*0.8, vx: 0, vy: 0, r: W*0.055, flying: false }; }
+function reset(){ score = 0; lives = 3; scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥'; newHoop(); newBall(); }
+c.addEventListener('pointerdown', e => { if (!playing || ball.flying) return; drag = { sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY }; });
+c.addEventListener('pointermove', e => { if (drag){ drag.cx = e.clientX; drag.cy = e.clientY; } });
+c.addEventListener('pointerup', () => {
+  if (!drag || !playing || ball.flying){ drag = null; return; }
+  const dx = drag.sx - drag.cx, dy = drag.sy - drag.cy;
+  if (dy > 14){
+    const p = Math.min(dy / (H*0.3), 1);
+    ball.vx = dx * 0.055 * p;
+    ball.vy = -Math.min(9 + p*13, 20);
+    ball.flying = true;
+  }
+  drag = null;
+});
+function step(){
+  if (!playing) return;
+  if (hoop.speed > 0 && score >= 2){ hoop.x += hoop.dir * hoop.speed; if (hoop.x < hoop.w || hoop.x > W - hoop.w) hoop.dir *= -1; }
+  if (ball.flying){
+    ball.x += ball.vx; ball.y += ball.vy; ball.vy += 0.42; ball.vx *= 0.995;
+    if (ball.x < ball.r){ ball.x = ball.r; ball.vx *= -0.6; }
+    if (ball.x > W - ball.r){ ball.x = W - ball.r; ball.vx *= -0.6; }
+    const hy = hoop.y;
+    if (ball.vy > 0 && Math.abs(ball.x - hoop.x) < hoop.w*0.42 && ball.y - ball.vy < hy && ball.y >= hy){
+      score += 2; scoreEl.textContent = score; swish = 20;
+      setTimeout(() => { newBall(); newHoop(); }, 350);
+      ball.flying = false; ball.y = hy; return;
+    }
+    if (Math.abs(ball.y - hy) < 10 && Math.abs(ball.x - (hoop.x - hoop.w/2)) < ball.r*0.7) ball.vx = Math.abs(ball.vx)*0.5*-1;
+    if (Math.abs(ball.y - hy) < 10 && Math.abs(ball.x - (hoop.x + hoop.w/2)) < ball.r*0.7) ball.vx = Math.abs(ball.vx)*0.5;
+    if (ball.y > H + 60){
+      lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+      if (lives <= 0){ gameOver(); } else newBall();
+    }
+  }
+  if (swish > 0) swish--;
+}
+function draw(){
+  x.fillStyle = '#274156'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#35506b'; x.fillRect(0, H*0.92, W, H*0.08);
+  x.fillStyle = '#c9a06a';
+  x.fillRect(hoop.x - hoop.w*0.85, hoop.y - H*0.13, hoop.w*1.7, H*0.11);
+  x.fillStyle = '#a3b8cc';
+  x.fillRect(hoop.x - hoop.w*0.85, hoop.y - H*0.13, hoop.w*1.7, 5);
+  x.strokeStyle = '#e07b39'; x.lineWidth = 6; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(hoop.x - hoop.w/2, hoop.y); x.lineTo(hoop.x + hoop.w/2, hoop.y); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.65)'; x.lineWidth = 2;
+  for (let i = 0; i <= 4; i++){
+    const t = i/4, nx = hoop.x - hoop.w/2 + hoop.w*t;
+    x.beginPath(); x.moveTo(nx, hoop.y); x.lineTo(hoop.x - hoop.w*0.28 + hoop.w*0.56*t, hoop.y + H*0.06); x.stroke();
+  }
+  if (drag && !ball.flying){
+    x.strokeStyle = 'rgba(255,215,94,.8)'; x.lineWidth = 3; x.setLineDash([6,6]);
+    x.beginPath(); x.moveTo(ball.x, ball.y); x.lineTo(ball.x + (drag.sx - drag.cx), ball.y + (drag.sy - drag.cy)); x.stroke(); x.setLineDash([]);
+  }
+  x.fillStyle = '#e07b39';
+  x.beginPath(); x.arc(ball.x, ball.y, ball.r, 0, 7); x.fill();
+  x.strokeStyle = '#8a4b1f'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(ball.x - ball.r, ball.y); x.lineTo(ball.x + ball.r, ball.y); x.stroke();
+  x.beginPath(); x.moveTo(ball.x, ball.y - ball.r); x.lineTo(ball.x, ball.y + ball.r); x.stroke();
+  if (swish > 0){ x.font = 'bold 26px Tahoma'; x.textAlign = 'center'; x.fillStyle = '#ffd75e'; x.fillText('سويش! +٢ ✨', hoop.x, hoop.y - H*0.16); }
+}
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('salla_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'نقطتك: ' + score;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset(); 
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

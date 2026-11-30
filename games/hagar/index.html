@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حجر ورقة مقص | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#283044; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #app { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:16px; color:#fff; }
+  #hud { width:100%; display:flex; justify-content:space-between; font-size:17px; font-weight:700; }
+  #arena { display:flex; align-items:center; justify-content:center; gap:30px; font-size:76px; min-height:120px; }
+  #vs { font-size:26px; font-weight:800; color:#ffd75e; }
+  #status { min-height:34px; font-size:20px; font-weight:800; color:#ffd75e; text-align:center; }
+  #choices { display:flex; gap:14px; padding-bottom:10px; }
+  .ch { background:#3b4763; border:0; border-radius:18px; font-size:44px; padding:16px 20px; cursor:pointer; }
+  .ch:active { transform:scale(.92); background:#4a5a7d; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(16,22,36,.95); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:38px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:18px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  .mbtn { background:#ffd75e; color:#283044; border:0; border-radius:14px; padding:14px 34px; font-size:19px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  .mbtn:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><span id="s1">انت: 0</span><span id="s2">الكمبيوتر: 0</span></div>
+  <div id="arena"><span id="h1">✊</span><span id="vs">ضد</span><span id="h2">✊</span></div>
+  <div id="status">اختار!</div>
+  <div id="choices">
+    <button class="ch" data-v="0">✊</button>
+    <button class="ch" data-v="1">✋</button>
+    <button class="ch" data-v="2">✌️</button>
+  </div>
+</div>
+<div id="overlay">
+  <h1>حجر ورقة مقص</h1>
+  <p id="howto">حجر يكسر مقص، مقص يقطع ورقة، ورقة تغلف حجر! أول واحد يوصل ٥ نقط يكسب.</p>
+  <div id="msg"></div>
+  <button class="mbtn" id="b1">لاعب واحد</button>
+  <button class="mbtn" id="b2">لاعبين</button>
+</div>
+<script>
+const s1El = document.getElementById('s1'), s2El = document.getElementById('s2'), statusEl = document.getElementById('status');
+const h1 = document.getElementById('h1'), h2 = document.getElementById('h2');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+const choices = document.querySelectorAll('.ch');
+const EMO = ['✊','✋','✌️'], NAMES = ['حجر','ورقة','مقص'];
+let mode = 1, sc1 = 0, sc2 = 0, busy = false, p2pick = null, stage = 1;
+let wins = +(localStorage.getItem('hagar_wins')||0);
+function labels(){ s1El.textContent = (mode===1?'انت: ':'الأول: ') + sc1; s2El.textContent = (mode===1?'الكمبيوتر: ':'التاني: ') + sc2; }
+function startGame(m){
+  mode = m; sc1 = 0; sc2 = 0; p2pick = null; stage = 1; busy = false;
+  labels(); h1.textContent = '✊'; h2.textContent = '✊';
+  overlay.classList.add('hidden');
+  statusEl.textContent = mode === 2 ? 'الأول: اختار (محدش يبص!)' : 'اختار!';
+}
+function endGame(){
+  const p1won = sc1 >= 5;
+  if (mode === 1 && p1won){ wins++; localStorage.setItem('hagar_wins', wins); }
+  msg.textContent = mode===1 ? (p1won ? 'كسبت! 🏆 (كسبت '+wins+' مرة)' : 'الكمبيوتر كسب! 😅') : (p1won ? 'الأول كسب! 🏆' : 'التاني كسب! 🏆');
+  b1.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function resolve(a, b){
+  if (a === b) return 0;
+  return ((a - b + 3) % 3 === 2) ? 1 : -1;
+}
+function play(a){
+  if (busy) return;
+  if (mode === 2 && stage === 1){ p2pick = a; stage = 2; statusEl.textContent = 'عدّي الموبايل للتاني! اختار يا تاني 🤫'; return; }
+  busy = true;
+  const pa = mode === 1 ? a : p2pick;
+  const pb = mode === 1 ? Math.floor(Math.random()*3) : a;
+  stage = 1;
+  h1.textContent = '✊'; h2.textContent = '✊';
+  statusEl.textContent = 'حجر... ورقة... مقص!';
+  let n = 0;
+  const shakeIt = setInterval(() => { h1.style.transform = h2.style.transform = n%2 ? 'translateY(-14px)' : 'translateY(0)'; n++; }, 130);
+  setTimeout(() => {
+    clearInterval(shakeIt); h1.style.transform = h2.style.transform = '';
+    h1.textContent = EMO[pa]; h2.textContent = EMO[pb];
+    const r = resolve(pa, pb);
+    if (r === 0) statusEl.textContent = 'تعادل! ' + NAMES[pa] + ' = ' + NAMES[pb];
+    else if (r > 0){ sc1++; statusEl.textContent = NAMES[pa] + ' يكسب ' + NAMES[pb] + '! نقطة ' + (mode===1?'ليك':'للأول') + ' 🎉'; }
+    else { sc2++; statusEl.textContent = NAMES[pb] + ' يكسب ' + NAMES[pa] + '! نقطة ' + (mode===1?'للكمبيوتر':'للتاني'); }
+    labels();
+    busy = false;
+    if (sc1 >= 5 || sc2 >= 5) setTimeout(endGame, 1200);
+    else if (mode === 2) setTimeout(() => { statusEl.textContent = 'الأول: اختار (محدش يبص!)'; }, 1400);
+  }, 1000);
+}
+choices.forEach(btn => btn.addEventListener('click', () => play(+btn.dataset.v)));
+b1.addEventListener('click', () => startGame(1));
+b2.addEventListener('click', () => startGame(2));
+if (location.search.includes('play=1')) startGame(1);
+</script>
+</body>
+</html>

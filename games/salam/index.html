@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>سلم وثعبان | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#fefae0; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#3d2b1f; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #roll { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#e63946; color:#fff; border:0; border-radius:16px; padding:16px 40px; font-size:22px; font-weight:800; cursor:pointer; font-family:inherit; z-index:6; box-shadow:0 4px 0 #a82332; }
+  #roll:active { transform:translateX(-50%) translateY(3px); box-shadow:none; }
+  #roll:disabled { opacity:.5; }
+  #status { position:fixed; bottom:86px; width:100%; text-align:center; color:#3d2b1f; font-size:17px; font-weight:700; z-index:5; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(254,250,224,.96); color:#3d2b1f; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:18px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#e63946; margin-bottom:14px; }
+  .mbtn { background:#e63946; color:#fff; border:0; border-radius:14px; padding:14px 34px; font-size:19px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  .mbtn:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="p1">🔴 انت: ١</span><span id="p2">🔵 الكمبيوتر: ١</span></div>
+<div id="status"></div>
+<button id="roll" class="hidden">ارمي النرد 🎲</button>
+<div id="overlay">
+  <h1>سلم وثعبان</h1>
+  <p id="howto">ارمي النرد وامشي على اللوحة! السلم يطلّعك لفوق والثعبان ينزّلك لتحت. أول واحد يوصل لمية يكسب!</p>
+  <div id="msg"></div>
+  <button class="mbtn" id="b1">لاعب واحد</button>
+  <button class="mbtn" id="b2">لاعبين</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const p1El = document.getElementById('p1'), p2El = document.getElementById('p2'), statusEl = document.getElementById('status');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), rollBtn = document.getElementById('roll');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+let W, H, dpr, BS, OX, OY;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  BS = Math.min(W, H*0.72); OX = (W - BS)/2; OY = H*0.08; }
+addEventListener('resize', resize); resize();
+const LADDERS = {3:22, 8:30, 20:41, 28:84, 36:57, 51:67, 71:91, 80:100};
+const SNAKES = {17:7, 54:34, 62:19, 64:60, 87:24, 93:73, 95:75, 99:78};
+let mode = 1, posA, posB, turn, moving = false, dice = 1, wins = +(localStorage.getItem('salam_wins')||0);
+function cellXY(n){
+  n = Math.max(1, Math.min(100, n));
+  const row = Math.floor((n-1)/10), col0 = (n-1)%10;
+  const col = row % 2 === 0 ? col0 : 9 - col0;
+  const cell = BS/10;
+  return { x: OX + col*cell + cell/2, y: OY + BS - row*cell - cell/2 };
+}
+function labels(){
+  p1El.textContent = '🔴 ' + (mode===1?'انت':'الأحمر') + ': ' + posA;
+  p2El.textContent = '🔵 ' + (mode===1?'الكمبيوتر':'الأزرق') + ': ' + posB;
+}
+function startGame(m){
+  mode = m; posA = 1; posB = 1; turn = 'A'; moving = false;
+  labels(); overlay.classList.add('hidden'); rollBtn.classList.remove('hidden');
+  statusEl.textContent = mode===1 ? 'دورك! دوس على النرد' : 'دور الأحمر 🔴';
+}
+function rollDice(){
+  if (moving) return;
+  moving = true; rollBtn.disabled = true;
+  dice = 1 + Math.floor(Math.random()*6);
+  statusEl.textContent = 'النرد: ' + dice + ' 🎲';
+  const me = turn === 'A' ? 'posA' : 'posB';
+  let steps = dice;
+  const walk = () => {
+    if (steps > 0){
+      const cur = turn === 'A' ? posA : posB;
+      if (cur + steps <= 100){ if (turn==='A') posA++; else posB++; }
+      steps--; labels(); setTimeout(walk, 180);
+    } else {
+      let p = turn === 'A' ? posA : posB;
+      if (LADDERS[p]){ if (turn==='A') posA = LADDERS[p]; else posB = LADDERS[p]; statusEl.textContent = 'سلم! طلعت لفوق 🪜'; }
+      else if (SNAKES[p]){ if (turn==='A') posA = SNAKES[p]; else posB = SNAKES[p]; statusEl.textContent = 'ثعبان! نزلت لتحت 🐍'; }
+      labels();
+      setTimeout(() => {
+        p = turn === 'A' ? posA : posB;
+        if (p >= 100) return endGame();
+        turn = turn === 'A' ? 'B' : 'A'; moving = false;
+        if (mode === 1 && turn === 'B'){ statusEl.textContent = 'دور الكمبيوتر...'; setTimeout(rollDice, 900); }
+        else { rollBtn.disabled = false; statusEl.textContent = (mode===1 ? 'دورك!' : (turn==='A' ? 'دور الأحمر 🔴' : 'دور الأزرق 🔵')); }
+      }, 800);
+    }
+  };
+  walk();
+}
+function endGame(){
+  const aWon = posA >= 100;
+  rollBtn.classList.add('hidden');
+  if (mode === 1 && aWon){ wins++; localStorage.setItem('salam_wins', wins); }
+  msg.textContent = mode===1 ? (aWon ? 'كسبت! 🏆 (كسبت '+wins+' مرة)' : 'الكمبيوتر كسب! حاول تاني 😅') : (aWon ? 'الأحمر كسب! 🏆' : 'الأزرق كسب! 🏆');
+  b1.textContent = 'العب تاني';
+  overlay.classList.remove('hidden'); statusEl.textContent = '';
+}
+rollBtn.addEventListener('click', () => { if (mode === 2 || turn === 'A') rollDice(); });
+function draw(){
+  x.fillStyle = '#fefae0'; x.fillRect(0,0,W,H);
+  const cell = BS/10;
+  for (let r = 0; r < 10; r++){
+    for (let cc = 0; cc < 10; cc++){
+      x.fillStyle = (r + cc) % 2 === 0 ? '#faedcd' : '#e8d5a3';
+      x.fillRect(OX + cc*cell, OY + r*cell, cell, cell);
+      const row = 9 - r;
+      const n = row % 2 === 0 ? row*10 + cc + 1 : row*10 + (9 - cc) + 1;
+      x.fillStyle = 'rgba(61,43,31,.45)'; x.font = Math.floor(cell*0.28) + 'px Tahoma'; x.textAlign = 'right'; x.textBaseline = 'top';
+      x.fillText(n, OX + cc*cell + cell - 3, OY + r*cell + 2);
+    }
+  }
+  x.textBaseline = 'alphabetic';
+  x.lineWidth = Math.max(3, cell*0.09); x.lineCap = 'round';
+  for (const [a,b] of Object.entries(LADDERS)){
+    const p1 = cellXY(+a), p2 = cellXY(+b);
+    x.strokeStyle = '#8a5a2b';
+    const dx = (p2.x - p1.x)*0.12, dy = (p2.y - p1.y)*0.12;
+    x.beginPath(); x.moveTo(p1.x - dy, p1.y + dx); x.lineTo(p2.x - dy, p2.y + dx); x.stroke();
+    x.beginPath(); x.moveTo(p1.x + dy, p1.y - dx); x.lineTo(p2.x + dy, p2.y - dx); x.stroke();
+    for (let t = 0.15; t < 1; t += 0.17){
+      const mx = p1.x + (p2.x-p1.x)*t, my = p1.y + (p2.y-p1.y)*t;
+      x.beginPath(); x.moveTo(mx - dy, my + dx); x.lineTo(mx + dy, my - dx); x.stroke();
+    }
+  }
+  for (const [a,b] of Object.entries(SNAKES)){
+    const p1 = cellXY(+a), p2 = cellXY(+b);
+    x.strokeStyle = '#2a9d8f';
+    x.beginPath(); x.moveTo(p1.x, p1.y);
+    x.bezierCurveTo(p1.x + cell*1.5, (p1.y+p2.y)/2 - cell, p2.x - cell*1.5, (p1.y+p2.y)/2 + cell, p2.x, p2.y);
+    x.stroke();
+    x.fillStyle = '#2a9d8f';
+    x.beginPath(); x.arc(p1.x, p1.y, cell*0.16, 0, 7); x.fill();
+  }
+  const pa = cellXY(posA), pb = cellXY(posB);
+  const off = posA === posB ? cell*0.18 : 0;
+  x.fillStyle = '#e63946'; x.beginPath(); x.arc(pa.x - off, pa.y, cell*0.22, 0, 7); x.fill();
+  x.fillStyle = '#457b9d'; x.beginPath(); x.arc(pb.x + off, pb.y, cell*0.22, 0, 7); x.fill();
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+b1.addEventListener('click', () => startGame(1));
+b2.addEventListener('click', () => startGame(2));
+if (location.search.includes('play=1')) startGame(1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

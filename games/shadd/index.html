@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>شد الحبل | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1d3557; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:17px; font-weight:700; }
+  #status { position:fixed; top:40px; width:100%; text-align:center; color:#ffd75e; font-size:18px; font-weight:700; z-index:5; }
+  #tap1, #tap2 { position:fixed; bottom:0; height:38%; z-index:4; display:flex; align-items:flex-end; justify-content:center; padding-bottom:26px; font-size:22px; font-weight:800; color:#fff; }
+  #tap1 { right:0; width:50%; background:linear-gradient(0deg, rgba(230,57,70,.35), transparent); }
+  #tap2 { left:0; width:50%; background:linear-gradient(0deg, rgba(69,123,157,.35), transparent); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,20,40,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:18px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#1d3557; border:0; border-radius:14px; padding:14px 34px; font-size:19px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="s1">انت: 0</span><span id="s2">الكمبيوتر: 0</span></div>
+<div id="status"></div>
+<div id="tap1" class="hidden">اشدد! 💪</div>
+<div id="tap2" class="hidden">اشدد! 💪</div>
+<div id="overlay">
+  <h1>شد الحبل</h1>
+  <p id="howto">دوس بسرعة عشان تشد الحبل لناحيتك! اللي يوصل بالعلامة لآخر الناحية بتاعته يكسب الجولة. أول واحد يكسب ٣ جولات يبقى البطل.</p>
+  <div id="msg"></div>
+  <button id="b1">لاعب واحد</button>
+  <button id="b2">لاعبين</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const s1El = document.getElementById('s1'), s2El = document.getElementById('s2'), statusEl = document.getElementById('status');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const tap1 = document.getElementById('tap1'), tap2 = document.getElementById('tap2');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let mode = 1, pos = 0, w1 = 0, w2 = 0, round = 0, playing = false, aiTimer = null, shake = 0;
+let wins = +(localStorage.getItem('shadd_wins')||0);
+function labels(){ s1El.textContent = (mode===1?'انت: ':'الأحمر: ') + w1; s2El.textContent = (mode===1?'الكمبيوتر: ':'الأزرق: ') + w2; }
+function startGame(m){
+  mode = m; w1 = 0; w2 = 0; round = 0; labels();
+  overlay.classList.add('hidden');
+  tap1.classList.remove('hidden');
+  if (mode === 2) tap2.classList.remove('hidden'); else tap2.classList.add('hidden');
+  startRound();
+}
+function startRound(){
+  round++; pos = 0; playing = false;
+  statusEl.textContent = 'استعد...';
+  if (mode === 1){ clearInterval(aiTimer); aiTimer = setInterval(() => { if (playing){ pos -= 0.045; shake = 4; check(); } }, Math.max(600 - round*70, 220)); }
+  setTimeout(() => { statusEl.textContent = 'اشدددد! 🔔'; playing = true; }, 900);
+}
+function check(){
+  if (pos >= 1 || pos <= -1){
+    playing = false; clearInterval(aiTimer);
+    if (pos >= 1) w1++; else w2++;
+    labels();
+    if (w1 >= 3 || w2 >= 3){
+      const p1won = w1 >= 3;
+      if (mode === 1 && p1won){ wins++; localStorage.setItem('shadd_wins', wins); }
+      msg.textContent = (mode===1 ? (p1won ? 'كسبت البطولة! 🏆 (كسبت '+wins+' مرة)' : 'الكمبيوتر كسب! حاول تاني 😅') : (p1won ? 'الأحمر كسب البطولة! 🏆' : 'الأزرق كسب البطولة! 🏆'));
+      b1.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+      tap1.classList.add('hidden'); tap2.classList.add('hidden');
+      statusEl.textContent = '';
+    } else {
+      statusEl.textContent = (pos >= 1 ? (mode===1?'جولة ليك! 🎉':'جولة للأحمر! 🎉') : (mode===1?'جولة للكمبيوتر':'جولة للأزرق!'));
+      setTimeout(startRound, 1300);
+    }
+  }
+}
+tap1.addEventListener('pointerdown', e => { if (playing){ pos += 0.05; shake = 4; check(); } e.preventDefault(); });
+tap2.addEventListener('pointerdown', e => { if (playing){ pos -= 0.05; shake = 4; check(); } e.preventDefault(); });
+function draw(){
+  x.fillStyle = '#1d3557'; x.fillRect(0,0,W,H);
+  const cy = H*0.36, mx = W/2 + pos * (W*0.32);
+  x.strokeStyle = '#fff'; x.lineWidth = 4; x.setLineDash([8,8]);
+  x.beginPath(); x.moveTo(W/2, cy-70); x.lineTo(W/2, cy+70); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = '#a47b4f'; x.lineWidth = 12; x.lineCap = 'round';
+  const jx = shake ? (Math.random()-0.5)*shake : 0;
+  x.beginPath(); x.moveTo(20, cy+jx); x.lineTo(W-20, cy-jx); x.stroke();
+  if (shake > 0) shake--;
+  x.fillStyle = '#ffd75e';
+  x.beginPath(); x.arc(mx, cy, 14, 0, 7); x.fill();
+  x.strokeStyle = '#1d3557'; x.lineWidth = 3; x.stroke();
+  x.font = '40px serif'; x.textAlign = 'center';
+  x.fillText('🧍', mx + W*0.14, cy + 15);
+  x.fillText('🧍', mx - W*0.14, cy + 15);
+  x.fillStyle = '#e63946'; x.fillRect(W*0.82, cy-70, W*0.16, 8);
+  x.fillStyle = '#457b9d'; x.fillRect(W*0.02, cy-70, W*0.16, 8);
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+b1.addEventListener('click', () => startGame(1));
+b2.addEventListener('click', () => startGame(2));
+if (location.search.includes('play=1')) startGame(1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
