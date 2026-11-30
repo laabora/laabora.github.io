@@ -10,44 +10,80 @@
   * { margin:0; padding:0; box-sizing:border-box; }
   html, body { height:100%; overflow:hidden; background:#87c5e8; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   canvas { display:block; width:100vw; height:100vh; }
-  .palette { position:fixed; top:8px; right:50%; transform:translateX(50%); display:flex; gap:5px; background:rgba(255,255,255,.9); border-radius:14px; padding:6px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:92vw; overflow-x:auto; }
-  .palette button { min-width:40px; height:40px; border:2px solid transparent; border-radius:9px; font-size:20px; cursor:pointer; background:#f0ece2; }
-  .palette button.sel { border-color:#e67e22; background:#fff; }
-  .tools { position:fixed; top:58px; left:8px; display:flex; gap:6px; z-index:5; }
-  .tools button { background:rgba(255,255,255,.9); border:0; border-radius:999px; padding:7px 12px; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2); }
-  .hearts { position:fixed; top:58px; right:8px; background:rgba(255,255,255,.85); border-radius:999px; padding:7px 12px; font-size:15px; z-index:5; }
-  .pad { position:fixed; bottom:14px; z-index:5; display:flex; gap:10px; }
-  .pad.l { left:14px; }
-  .pad.r { right:14px; }
+  .hotbar { position:fixed; bottom:12px; right:50%; transform:translateX(50%); display:flex; gap:5px; background:rgba(20,16,8,.55); border-radius:14px; padding:6px; z-index:5; }
+  .hotbar .slot { width:48px; height:48px; border:2px solid rgba(255,255,255,.35); border-radius:10px; background:rgba(255,255,255,.12); position:relative; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .hotbar .slot.sel { border-color:#ffd76a; background:rgba(255,255,255,.3); }
+  .hotbar .slot .sw { width:30px; height:30px; border-radius:6px; box-shadow:inset 0 -6px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.25); }
+  .hotbar .slot .n { position:absolute; bottom:1px; left:4px; font-size:12px; font-weight:700; color:#fff; text-shadow:0 1px 2px #000; }
+  .toolcol { position:fixed; bottom:12px; right:14px; display:flex; flex-direction:column; gap:10px; z-index:5; align-items:center; }
+  .toolcol button { width:56px; height:56px; border-radius:50%; border:3px solid rgba(255,255,255,.5); font-size:24px; background:rgba(255,255,255,.85); box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; }
+  .toolcol button.sel { border-color:#ffd76a; background:#fff; }
+  .toolcol button:active { transform:scale(.94); }
+  .topbar { position:fixed; top:10px; left:8px; display:flex; gap:6px; z-index:5; }
+  .topbar button { background:rgba(255,255,255,.9); border:0; border-radius:999px; padding:8px 13px; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .hearts { position:fixed; top:10px; right:8px; background:rgba(255,255,255,.85); border-radius:999px; padding:8px 12px; font-size:15px; z-index:5; }
+  .pad { position:fixed; bottom:12px; left:14px; z-index:5; display:flex; gap:10px; }
   .pad button { width:62px; height:62px; border-radius:50%; border:0; font-size:26px; background:rgba(255,255,255,.85); box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; }
   .pad button:active { background:#ffd76a; }
   .overlay { position:fixed; inset:0; background:rgba(60,45,15,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
-  .overlay h1 { font-size:44px; font-weight:700; }
-  .overlay p { font-size:17px; opacity:.92; max-width:380px; line-height:1.7; }
+  .overlay h1 { font-size:40px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:400px; line-height:1.7; }
   .btn { background:linear-gradient(135deg,#27ae60,#1e8449); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,132,73,.4); }
   .btn:active { transform:scale(.96); }
-  .hidden { display:none; }
+  .hidden { display:none !important; }
+  .bag { position:fixed; inset:0; background:rgba(20,16,8,.75); display:flex; align-items:center; justify-content:center; z-index:9; }
+  .bag .panel { background:#fdf8ec; border-radius:18px; padding:18px; width:min(92vw,420px); max-height:80vh; overflow-y:auto; text-align:center; }
+  .bag h2 { color:#5c4a1e; font-size:22px; margin-bottom:4px; }
+  .bag .hint { color:#8a7648; font-size:13px; margin-bottom:12px; }
+  .bag .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .bag .item { background:#fff; border:2px solid #e4d9bd; border-radius:12px; padding:10px 6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .bag .item:active { background:#ffefd0; }
+  .bag .item .sw { width:34px; height:34px; border-radius:8px; box-shadow:inset 0 -7px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.25); }
+  .bag .item .nm { font-size:13px; font-weight:700; color:#5c4a1e; }
+  .bag .item .ct { font-size:12px; color:#8a7648; }
+  .bag .close { margin-top:14px; background:#5c4a1e; color:#fff; border:0; border-radius:999px; padding:10px 34px; font-family:inherit; font-size:16px; font-weight:700; cursor:pointer; }
+  .bag .empty { color:#8a7648; font-size:14px; padding:18px; }
+  .mapwrap { position:fixed; inset:0; background:rgba(10,14,30,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; z-index:9; }
+  .mapwrap canvas { border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,.5); width:auto; height:auto; }
+  .mapwrap p { color:#fff; font-size:14px; opacity:.85; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="hearts hidden" id="hearts">❤️❤️❤️❤️❤️</div>
-<div class="tools hidden" id="tools">
-  <button id="eraseBtn">🧽 مسح: لأ</button>
+<div class="topbar hidden" id="topbar">
+  <button id="mapBtn">🗺️ الخريطة</button>
+  <button id="bagBtn">🎒 الحقيبة</button>
   <button id="clearBtn">🗑️ عالم جديد</button>
 </div>
-<div class="palette hidden" id="palette"></div>
-<div class="pad l hidden" id="padL"><button id="leftBtn">◀</button><button id="rightBtn">▶</button></div>
-<div class="pad r hidden" id="padR"><button id="jumpBtn">⬆</button></div>
+<div class="hotbar hidden" id="hotbar"></div>
+<div class="pad hidden" id="padL"><button id="leftBtn">◀</button><button id="rightBtn">▶</button></div>
+<div class="toolcol hidden" id="toolcol">
+  <button id="jumpBtn">⬆</button>
+  <button id="pickBtn" class="sel">⛏️</button>
+  <button id="swordBtn">⚔️</button>
+</div>
 <div class="overlay" id="start">
   <h1>🧱 بنّاء البلوكات</h1>
-  <p>عالمك أنت! امشي بالأسهم واقفز، ابني بالبلوكات الملونة (دوس على أي خانة)، وامسح بوضع المسح. بالليل بيظهر الزومبي، اضربه بلمسة قبل ما يلمسك! عالمك بيتحفظ على موبايلك لوحده.</p>
+  <p>امشي واقفز بالأسهم، واحفر بالمعول ⛏️ عشان تجمع مواد (طين، حجر، خشب...) وتبني بيها من الـ٦ خانات. حقيبتك 🎒 فيها كل اللي جمعته، والخريطة 🗺️ بترسم عالمك. بالليل بيهجم الزومبي: اضربهم بالسيف ⚔️ وابني حيطان تحميك، الزومبي مبيعرفش يعدي من المباني!</p>
   <button class="btn" id="startBtn">ابدأ اللعب</button>
 </div>
 <div class="overlay hidden" id="over">
   <h1>الزومبي مسكك! 🧟</h1>
-  <p>متتقلقش، عالمك محفوظ. ارجع تاني وابني حيطان تحميك قبل الليل!</p>
+  <p>متتقلقش، عالمك وحقيبتك محفوظين. ارجع تاني، وابني حيطان عالية قبل الليل!</p>
   <button class="btn" id="againBtn">كمّل اللعب</button>
+</div>
+<div class="bag hidden" id="bag">
+  <div class="panel">
+    <h2>🎒 حقيبة الموارد</h2>
+    <div class="hint">دوس على مادة عشان تحطها في الخانة المختارة من الـ٦ خانات</div>
+    <div class="grid" id="bagGrid"></div>
+    <button class="close" id="bagClose">اقفل الحقيبة</button>
+  </div>
+</div>
+<div class="mapwrap hidden" id="mapwrap">
+  <canvas id="mapc"></canvas>
+  <p>دوس في أي حتة عشان تقفل الخريطة</p>
 </div>
 <script>
 const canvas = document.getElementById('c');
@@ -61,122 +97,233 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-const CELL = 44, COLS = 70, ROWS = 60;
+const CELL = 56, COLS = 240, ROWS = 54, WATER_ROW = 33;
 const BLOCKS = [
-  { id: 1, e: '🟩', c: '#6abe30', name: 'عشب', solid: true },
-  { id: 2, e: '🟫', c: '#8d5a2b', name: 'طين', solid: true },
-  { id: 3, e: '⬜', c: '#b8b8c0', name: 'حجر', solid: true },
-  { id: 4, e: '🟨', c: '#e8c45a', name: 'رمل', solid: true },
-  { id: 5, e: '🟦', c: '#4aa3d8', name: 'مية', solid: false },
-  { id: 6, e: '🟧', c: '#d97b2e', name: 'طوب', solid: true },
-  { id: 7, e: '🪵', c: '#6d431f', name: 'خشب', solid: true },
-  { id: 8, e: '🌿', c: '#2e7d32', name: 'ورق شجر', solid: true },
-  { id: 9, e: '🧊', c: '#aee1f9', name: 'تلج', solid: true },
-  { id: 10, e: '🟥', c: '#c0392b', name: 'أحمر', solid: true },
+  { id: 1, c: '#58b13e', top: '#74cc52', name: 'أرض', hits: 1, solid: true },
+  { id: 2, c: '#8a5a2b', name: 'طين', hits: 1, solid: true },
+  { id: 3, c: '#9aa0a6', name: 'حجر', hits: 3, solid: true },
+  { id: 4, c: '#6b4423', name: 'خشب', hits: 2, solid: true },
+  { id: 5, c: '#2e7d32', top: '#3e9c46', name: 'ورق شجر', hits: 1, solid: true },
+  { id: 6, c: '#e0c068', name: 'رمل', hits: 1, solid: true },
+  { id: 7, c: '#2f80ed', name: 'مية', hits: 99, solid: false },
 ];
-const solid = id => { const b = BLOCKS.find(b => b.id === id); return b ? b.solid : false; };
-let world, cam = { x: 0, y: 0 }, sel = 6, erase = false;
-let playing = false, hearts = 5, timeOfDay = 0.25; // 0..1, day starts
-let zombies = [], player, moveDir = 0, wantJump = false;
-const DAY_LEN = 75; // seconds per full cycle
+const BID = {}; BLOCKS.forEach(b => BID[b.id] = b);
+const solid = id => !!(BID[id] && BID[id].solid);
 
+let world, cam = { x: 0, y: 0 };
+let playing = false, hearts = 5, timeOfDay = 0.25;
+let zombies = [], player = null, moveDir = 0, wantJump = false;
+let mode = 'dig';                 // 'dig' | 'sword' | 'place'
+let selSlot = 0;                  // selected hotbar slot
+let hotbar = [0, 0, 0, 0, 0, 0];  // material ids
+let inv = {};                     // id -> count
+let digHits = {};                 // 'gx,gy' -> hits
+let mapOpen = false;
+const DAY_LEN = 90;
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function tree(x) {
+  const gy = groundAt(x);
+  if (gy <= 6 || world[gy][x] !== 1 && world[gy][x] !== 6) return;
+  const h = 3 + Math.floor(Math.random() * 2);
+  for (let i = 1; i <= h; i++) world[gy - i][x] = 4;
+  for (let dy = -2; dy <= 0; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const lx = x + dx, ly = gy - h + dy;
+    if (lx >= 0 && lx < COLS && ly >= 0 && !world[ly][lx]) world[ly][lx] = 5;
+  }
+}
 function newWorld() {
   world = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-  const lakeX = 14 + Math.floor(Math.random() * 10);       // lake zone
-  const forestX = 40 + Math.floor(Math.random() * 12);     // forest zone
+  const lakes = [[18, 28], [110, 124], [195, 210]];
+  const forests = [[48, 66], [140, 168]];
   for (let x = 0; x < COLS; x++) {
-    let g = 38 + Math.floor(Math.sin(x / 6) * 2);
-    if (x >= lakeX && x <= lakeX + 8) g = 42; // lake dip
+    let g = 30 + Math.round(Math.sin(x / 9) * 2.4 + Math.sin(x / 4.3) * 1.2);
+    const inLake = lakes.some(([a, b]) => x >= a && x <= b);
+    if (inLake) g = WATER_ROW + 4;
     for (let y = g; y < ROWS; y++) world[y][x] = y === g ? 1 : (y < g + 4 ? 2 : 3);
-    if (x >= lakeX + 1 && x < lakeX + 8) { // water
-      world[g][x] = 5; world[g - 1][x] = 5;
+    if (inLake) {
+      for (let y = WATER_ROW; y < g; y++) world[y][x] = 7;
+      world[g][x] = 6; // sandy lake bed
     }
   }
-  // trees in forest zone
-  for (let x = forestX; x < forestX + 10; x += 3) {
-    let gy = 0;
-    for (let y = 0; y < ROWS; y++) if (world[y][x] === 1) { gy = y; break; }
-    if (!gy) continue;
-    const h = 3 + Math.floor(Math.random() * 2);
-    for (let i = 1; i <= h; i++) world[gy - i][x] = 7;
-    for (let dy = -2; dy <= 0; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const lx = x + dx, ly = gy - h + dy;
-      if (lx >= 0 && lx < COLS && ly >= 0 && !world[ly][lx]) world[ly][lx] = 8;
+  // sand around lakes
+  for (const [a, b] of lakes) {
+    for (let x = Math.max(0, a - 3); x <= Math.min(COLS - 1, b + 3); x++) {
+      const gy = groundAt(x);
+      if (gy < ROWS && world[gy][x] === 1) world[gy][x] = 6;
     }
   }
-  // a couple of lonely trees elsewhere
-  for (const x of [8, 30, 58]) {
-    let gy = 0;
-    for (let y = 0; y < ROWS; y++) if (world[y][x] === 1) { gy = y; break; }
-    if (!gy) continue;
-    for (let i = 1; i <= 3; i++) world[gy - i][x] = 7;
-    for (let dy = -2; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const lx = x + dx, ly = gy - 3 + dy;
-      if (lx >= 0 && lx < COLS && ly >= 0 && !world[ly][lx]) world[ly][lx] = 8;
-    }
-  }
+  // forests + lonely trees
+  for (const [a, b] of forests) for (let x = a; x <= b; x += 3) if (Math.random() < 0.85) tree(x);
+  for (let i = 0; i < 10; i++) tree(Math.floor(rnd(4, COLS - 5)));
+  inv = {}; hotbar = [0, 0, 0, 0, 0, 0]; digHits = {};
+  timeOfDay = 0.25;
   save();
 }
-function save() { try { localStorage.setItem('banna-world-v2', JSON.stringify(world)); } catch (e) {} }
+function save() {
+  try { localStorage.setItem('banna-world-v3', JSON.stringify({ world, inv, hotbar, timeOfDay })); } catch (e) {}
+}
 function load() {
   try {
-    const w = JSON.parse(localStorage.getItem('banna-world-v2'));
-    if (w && w.length === ROWS && w[0].length === COLS) return w;
+    const d = JSON.parse(localStorage.getItem('banna-world-v3'));
+    if (d && d.world && d.world.length === ROWS && d.world[0].length === COLS) {
+      inv = d.inv || {}; hotbar = (d.hotbar && d.hotbar.length === 6) ? d.hotbar : [0, 0, 0, 0, 0, 0];
+      timeOfDay = typeof d.timeOfDay === 'number' ? d.timeOfDay : 0.25;
+      return d.world;
+    }
   } catch (e) {}
   return null;
 }
 function groundAt(gx) {
+  if (gx < 0 || gx >= COLS) return ROWS - 1;
   for (let y = 0; y < ROWS; y++) if (solid(world[y][gx])) return y;
   return ROWS - 1;
 }
 
-const palette = document.getElementById('palette');
-for (const b of BLOCKS) {
-  const btn = document.createElement('button');
-  btn.textContent = b.e; btn.title = b.name; btn.dataset.id = b.id;
-  btn.onclick = () => { sel = b.id; erase = false; updPalette(); updErase(); };
-  palette.appendChild(btn);
+// ---------- HUD ----------
+const heartsEl = document.getElementById('hearts');
+function updHearts() { heartsEl.textContent = '❤️'.repeat(hearts) + '🖤'.repeat(5 - hearts); }
+const hotbarEl = document.getElementById('hotbar');
+function updHotbar() {
+  hotbarEl.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    const s = document.createElement('div');
+    s.className = 'slot' + (i === selSlot && mode === 'place' ? ' sel' : '');
+    const id = hotbar[i];
+    if (id && BID[id]) {
+      const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = BID[id].c; s.appendChild(sw);
+      const n = document.createElement('div'); n.className = 'n'; n.textContent = inv[id] || 0; s.appendChild(n);
+    }
+    s.onclick = () => { selSlot = i; setMode('place'); };
+    hotbarEl.appendChild(s);
+  }
 }
-function updPalette() { for (const btn of palette.children) btn.classList.toggle('sel', +btn.dataset.id === sel && !erase); }
-const eraseBtn = document.getElementById('eraseBtn');
-function updErase() { eraseBtn.textContent = erase ? '🧽 مسح: أيوه' : '🧽 مسح: لأ'; eraseBtn.style.background = erase ? '#ffd76a' : 'rgba(255,255,255,.9)'; }
-eraseBtn.onclick = () => { erase = !erase; updErase(); updPalette(); };
-document.getElementById('clearBtn').onclick = () => { if (confirm('عايز تعمل عالم جديد؟ القديم هيتمسح.')) { newWorld(); spawnPlayer(); } };
-function updHearts() { document.getElementById('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(5 - hearts); }
+function updTools() {
+  document.getElementById('pickBtn').className = mode === 'dig' ? 'sel' : '';
+  document.getElementById('swordBtn').className = mode === 'sword' ? 'sel' : '';
+  updHotbar();
+}
+function setMode(m) { mode = m; updTools(); }
+document.getElementById('pickBtn').onclick = () => setMode('dig');
+document.getElementById('swordBtn').onclick = () => setMode('sword');
 
+function addToInv(id) {
+  inv[id] = (inv[id] || 0) + 1;
+  if (!hotbar.includes(id)) {
+    const empty = hotbar.indexOf(0);
+    if (empty >= 0) hotbar[empty] = id;
+  }
+  updHotbar(); save();
+}
+
+// bag
+const bagEl = document.getElementById('bag');
+function openBag() {
+  const g = document.getElementById('bagGrid');
+  g.innerHTML = '';
+  const ids = Object.keys(inv).filter(id => inv[id] > 0);
+  if (!ids.length) g.innerHTML = '<div class="empty">الحقيبة فاضية، احفر بالمعول ⛏️ عشان تجمع مواد</div>';
+  for (const id of ids) {
+    const b = BID[id]; if (!b) continue;
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = '<div class="sw" style="background:' + b.c + '"></div><div class="nm">' + b.name + '</div><div class="ct">×' + inv[id] + '</div>';
+    d.onclick = () => { hotbar[selSlot] = b.id; updHotbar(); save(); openBag(); };
+    g.appendChild(d);
+  }
+  bagEl.classList.remove('hidden');
+}
+document.getElementById('bagBtn').onclick = openBag;
+document.getElementById('bagClose').onclick = () => bagEl.classList.add('hidden');
+document.getElementById('clearBtn').onclick = () => { if (confirm('تبدأ عالم جديد من الصفر؟')) { newWorld(); spawnPlayer(); } };
+
+// map
+const mapwrap = document.getElementById('mapwrap');
+const mapc = document.getElementById('mapc');
+const mctx = mapc.getContext('2d');
+document.getElementById('mapBtn').onclick = () => { mapOpen = true; mapwrap.classList.remove('hidden'); };
+mapwrap.onclick = () => { mapOpen = false; mapwrap.classList.add('hidden'); };
+function drawMap() {
+  const mw = Math.min(W - 24, 900), sc = mw / COLS, mh = Math.ceil(ROWS * sc);
+  mapc.width = mw; mapc.height = mh;
+  mctx.fillStyle = '#87c5e8'; mctx.fillRect(0, 0, mw, mh);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const id = world[y][x];
+    if (!id) continue;
+    mctx.fillStyle = BID[id] ? BID[id].c : '#000';
+    mctx.fillRect(Math.floor(x * sc), Math.floor(y * sc), Math.ceil(sc), Math.ceil(sc));
+  }
+  for (const z of zombies) {
+    mctx.fillStyle = '#e33';
+    mctx.beginPath(); mctx.arc(z.x / CELL * sc, (z.y / CELL + 1) * sc, 3, 0, 7); mctx.fill();
+  }
+  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.arc(player.gx / CELL * sc, (player.gy / CELL + 1) * sc, 4, 0, 7); mctx.fill(); mctx.stroke();
+}
+
+// ---------- player & zombies ----------
+function playerRect() { return { x: player.gx - CELL * 0.36, y: player.gy, w: CELL * 0.72, h: CELL * 1.8 }; }
+function solidAt(gx, gy) {
+  if (gx < 0 || gx >= COLS) return true;
+  if (gy < 0 || gy >= ROWS) return false;
+  return solid(world[gy][gx]);
+}
 function spawnPlayer() {
-  const gx = 34, gy = groundAt(gx);
-  player = { gx: gx * CELL + CELL / 2, gy: (gy - 2) * CELL, vy: 0, onGround: false, face: -1 };
+  const gx = 40, gy = groundAt(40);
+  player = { gx: gx * CELL + CELL / 2, gy: (gy - 2) * CELL, vy: 0, onGround: false, face: -1, hurtCd: 0, walk: 0 };
   cam.x = player.gx - W / 2; cam.y = player.gy - H / 2;
   zombies = []; hearts = 5; updHearts();
 }
-document.getElementById('startBtn').onclick = () => {
-  playing = true;
-  world = load() || (newWorld(), world);
-  spawnPlayer();
-  document.getElementById('start').classList.add('hidden');
-  for (const id of ['palette', 'tools', 'padL', 'padR', 'hearts']) document.getElementById(id).classList.remove('hidden');
-  updPalette();
-};
-document.getElementById('againBtn').onclick = () => {
-  document.getElementById('over').classList.add('hidden');
-  spawnPlayer();
-  timeOfDay = 0.3;
-};
 
-// movement buttons
-function hold(btn, fn) {
-  const on = e => { e.preventDefault(); fn(true); };
-  const off = e => { e.preventDefault(); fn(false); };
-  btn.addEventListener('touchstart', on, { passive: false });
-  btn.addEventListener('touchend', off);
-  btn.addEventListener('mousedown', on);
-  btn.addEventListener('mouseup', off);
-  btn.addEventListener('mouseleave', () => fn(false));
+function drawHuman(x, y, o) {
+  // x,y = feet center. o: {skin, shirt, pants, hair, face, armsFront, walk, glow}
+  const u = CELL / 56; // base unit at CELL=56
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(o.face || 1, 1);
+  if (o.glow) { ctx.shadowColor = 'rgba(255,255,255,.95)'; ctx.shadowBlur = 14; }
+  const sw = Math.sin(o.walk || 0) * 6 * u;
+  // shadow ellipse
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.ellipse(0, 2 * u, 16 * u, 4 * u, 0, 0, 7); ctx.fill();
+  ctx.lineWidth = 3 * u; ctx.strokeStyle = o.glow ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.15)';
+  // legs
+  ctx.fillStyle = o.pants;
+  ctx.fillRect(-11 * u, -34 * u, 9 * u, 32 * u + (o.armsFront ? sw : sw));
+  ctx.fillRect(2 * u, -34 * u, 9 * u, 32 * u - sw);
+  // torso
+  ctx.fillStyle = o.shirt;
+  ctx.beginPath(); ctx.roundRect(-14 * u, -72 * u, 28 * u, 40 * u, 6 * u); ctx.fill();
+  if (o.glow) ctx.stroke();
+  if (o.torn) { // jagged shirt bottom
+    ctx.fillStyle = o.pants;
+    ctx.beginPath();
+    ctx.moveTo(-14 * u, -34 * u);
+    for (let i = 0; i < 6; i++) ctx.lineTo((-14 + i * 5.6 + 2.8) * u, (-34 + (i % 2 ? -6 : 0)) * u);
+    ctx.lineTo(14 * u, -34 * u); ctx.closePath(); ctx.fill();
+  }
+  // arms
+  ctx.fillStyle = o.skin;
+  if (o.armsFront) { // zombie: both arms forward
+    ctx.fillRect(8 * u, -66 * u, 26 * u, 8 * u);
+    ctx.fillRect(8 * u, -54 * u, 26 * u, 8 * u);
+  } else {
+    ctx.fillRect(-19 * u, -68 * u + sw * 0.6, 7 * u, 26 * u);
+    ctx.fillRect(12 * u, -68 * u - sw * 0.6, 7 * u, 26 * u);
+  }
+  // head
+  ctx.beginPath(); ctx.arc(0, -84 * u, 13 * u, 0, 7); ctx.fill();
+  if (o.glow) ctx.stroke();
+  if (o.hair) { ctx.fillStyle = o.hair; ctx.beginPath(); ctx.arc(0, -88 * u, 12 * u, Math.PI, 0); ctx.fill(); }
+  // eyes
+  ctx.fillStyle = o.eye || '#222';
+  ctx.fillRect(3 * u, -87 * u, 3.4 * u, 4.5 * u);
+  ctx.fillRect(9 * u, -87 * u, 3.4 * u, 4.5 * u);
+  ctx.restore();
 }
-hold(document.getElementById('leftBtn'), v => moveDir = v ? 1 : (moveDir === 1 ? 0 : moveDir));
-hold(document.getElementById('rightBtn'), v => moveDir = v ? -1 : (moveDir === -1 ? 0 : moveDir));
-hold(document.getElementById('jumpBtn'), v => { if (v) wantJump = true; });
+
+// ---------- input ----------
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') moveDir = 1;
   if (e.key === 'ArrowRight') moveDir = -1;
@@ -186,8 +333,18 @@ window.addEventListener('keyup', e => {
   if (e.key === 'ArrowLeft' && moveDir === 1) moveDir = 0;
   if (e.key === 'ArrowRight' && moveDir === -1) moveDir = 0;
 });
+function bindHold(id, on, off) {
+  const b = document.getElementById(id);
+  const start = e => { e.preventDefault(); on(); };
+  const end = e => { e.preventDefault(); off(); };
+  b.addEventListener('touchstart', start, { passive: false });
+  b.addEventListener('touchend', end); b.addEventListener('touchcancel', end);
+  b.addEventListener('mousedown', start); b.addEventListener('mouseup', end); b.addEventListener('mouseleave', end);
+}
+bindHold('leftBtn', () => moveDir = 1, () => { if (moveDir === 1) moveDir = 0; });
+bindHold('rightBtn', () => moveDir = -1, () => { if (moveDir === -1) moveDir = 0; });
+bindHold('jumpBtn', () => wantJump = true, () => {});
 
-// tap on world: hit zombie / place / remove
 function cellAt(px, py) {
   const gx = Math.floor((px + cam.x) / CELL), gy = Math.floor((py + cam.y) / CELL);
   return (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) ? { gx, gy } : null;
@@ -199,40 +356,64 @@ canvas.addEventListener('touchstart', e => {
 }, { passive: false });
 canvas.addEventListener('mousedown', e => tap(e.clientX, e.clientY));
 function tap(px, py) {
-  if (!playing) return;
-  // zombie hit?
-  for (const z of zombies) {
-    const zx = z.x - cam.x, zy = z.y - cam.y;
-    if (Math.hypot(zx - px, zy - py) < 40) { z.hp--; z.knock = (z.x < player.gx ? -1 : 1) * 180; if (z.hp <= 0) z.dead = true; return; }
+  if (!playing || mapOpen) return;
+  if (mode === 'sword') {
+    for (const z of zombies) {
+      if (Math.hypot(z.x - cam.x - px, z.y + CELL - cam.y - py) < 90) { z.dead = true; z.fadeT = 0; return; }
+    }
+    return;
   }
   const c = cellAt(px, py);
   if (!c) return;
-  // don't place inside player
+  const id = world[c.gy][c.gx];
+  if (mode === 'dig') {
+    if (!id || id === 7) return;
+    const need = BID[id].hits;
+    const k = c.gx + ',' + c.gy;
+    digHits[k] = (digHits[k] || 0) + 1;
+    if (digHits[k] >= need) {
+      world[c.gy][c.gx] = 0;
+      delete digHits[k];
+      addToInv(id);
+    }
+    return;
+  }
+  // place mode
+  const mat = hotbar[selSlot];
+  if (!mat || !inv[mat] || id) return;
   const pr = playerRect();
-  if (!erase && c.gx * CELL < pr.x + pr.w && (c.gx + 1) * CELL > pr.x && c.gy * CELL < pr.y + pr.h && (c.gy + 1) * CELL > pr.y) return;
-  world[c.gy][c.gx] = erase ? 0 : sel;
-  save();
-}
-function playerRect() { return { x: player.gx - CELL * 0.4, y: player.gy, w: CELL * 0.8, h: CELL * 1.8 }; }
-function solidAt(gx, gy) {
-  if (gx < 0 || gx >= COLS) return true;
-  if (gy < 0 || gy >= ROWS) return false;
-  return solid(world[gy][gx]);
+  if (c.gx * CELL < pr.x + pr.w && (c.gx + 1) * CELL > pr.x && c.gy * CELL < pr.y + pr.h && (c.gy + 1) * CELL > pr.y) return;
+  world[c.gy][c.gx] = mat;
+  inv[mat]--;
+  updHotbar(); save();
 }
 
+// ---------- start flow ----------
+document.getElementById('startBtn').onclick = () => {
+  playing = true;
+  world = load() || (newWorld(), world);
+  spawnPlayer();
+  document.getElementById('start').classList.add('hidden');
+  for (const id of ['hearts', 'topbar', 'hotbar', 'padL', 'toolcol']) document.getElementById(id).classList.remove('hidden');
+  updTools(); updHearts();
+};
+document.getElementById('againBtn').onclick = () => {
+  document.getElementById('over').classList.add('hidden');
+  spawnPlayer();
+  playing = true;
+};
+
+// ---------- main loop ----------
 let last = performance.now();
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
   const night = timeOfDay > 0.55;
-  // sky by time
   const day = Math.max(0, Math.min(1, (0.55 - timeOfDay) / 0.2 + (timeOfDay > 0.9 ? (timeOfDay - 0.9) / 0.1 : 0)));
   const ch = i => Math.round([0x87, 0xc5, 0xe8][i] + ([0x0b, 0x10, 0x26][i] - [0x87, 0xc5, 0xe8][i]) * (1 - day));
   ctx.fillStyle = 'rgb(' + ch(0) + ',' + ch(1) + ',' + ch(2) + ')';
   ctx.fillRect(0, 0, W, H);
-  // sun/moon
-  const sunA = timeOfDay * Math.PI * 2 - Math.PI / 2;
   ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(night ? '🌙' : '☀️', W * 0.85, H * 0.14);
+  ctx.fillText(night ? '🌙' : '☀️', W * 0.85, H * 0.12);
   if (night) {
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     for (let i = 0; i < 25; i++) ctx.fillRect((i * 173) % W, (i * 97) % (H / 2), 2, 2);
@@ -240,17 +421,19 @@ function loop(now) {
   if (playing) {
     timeOfDay += dt / DAY_LEN;
     if (timeOfDay > 1) timeOfDay -= 1;
+    if (player.hurtCd > 0) player.hurtCd -= dt;
     // player physics
-    const inWater = world[Math.max(0, Math.min(ROWS - 1, Math.floor((player.gy + CELL) / CELL)))]?.[Math.floor(player.gx / CELL)] === 5;
-    const spd = inWater ? 90 : 190, grav = inWater ? 400 : 2100;
+    const midRow = Math.max(0, Math.min(ROWS - 1, Math.floor((player.gy + CELL) / CELL)));
+    const inWater = world[midRow][Math.max(0, Math.min(COLS - 1, Math.floor(player.gx / CELL)))] === 7;
+    const spd = inWater ? 100 : 210, grav = inWater ? 420 : 2200;
     player.gx += moveDir * spd * dt;
-    if (moveDir) player.face = moveDir;
+    if (moveDir) { player.face = moveDir; player.walk += dt * 10; } else player.walk = 0;
     player.vy += grav * dt;
     if (inWater && player.vy > 60) player.vy = 60;
-    if (wantJump && (player.onGround || inWater)) { player.vy = inWater ? -300 : -720; player.onGround = false; }
+    if (wantJump && (player.onGround || inWater)) { player.vy = inWater ? -320 : -760; player.onGround = false; }
     wantJump = false;
     let ny = player.gy + player.vy * dt;
-    // horizontal collision
+    // horizontal collision + step up
     const pr = playerRect();
     const dirX = Math.sign(moveDir);
     if (dirX) {
@@ -258,9 +441,8 @@ function loop(now) {
       const gx = Math.floor((edge + moveDir * spd * dt) / CELL);
       for (const yy of [Math.floor(pr.y / CELL), Math.floor((pr.y + pr.h - 4) / CELL)]) {
         if (solidAt(gx, yy)) {
-          // try step up 1 block
           if (!solidAt(gx, yy - 1) && !solidAt(gx, yy - 2) && player.onGround) { ny = (yy - 2) * CELL + 2; player.vy = 0; }
-          else player.gx = dirX > 0 ? gx * CELL - pr.w / 2 - CELL * 0.4 - 1 : (gx + 1) * CELL + CELL * 0.4 + 1;
+          else player.gx = dirX > 0 ? gx * CELL - pr.w / 2 - CELL * 0.36 - 1 : (gx + 1) * CELL + CELL * 0.36 + 1;
           break;
         }
       }
@@ -278,45 +460,54 @@ function loop(now) {
     player.gy = ny;
     player.gx = Math.max(CELL * 0.5, Math.min(COLS * CELL - CELL * 0.5, player.gx));
     if (player.gy > ROWS * CELL) spawnPlayer();
-    // camera follow
+    // camera
     cam.x += ((player.gx - W / 2) - cam.x) * Math.min(1, dt * 5);
     cam.y += ((player.gy - H * 0.55) - cam.y) * Math.min(1, dt * 5);
     cam.x = Math.max(0, Math.min(COLS * CELL - W, cam.x));
     cam.y = Math.max(0, Math.min(ROWS * CELL - H, cam.y));
-    // zombies at night
-    if (night && zombies.length < 4 && Math.random() < dt * 0.35) {
+    // spawn zombies at night
+    if (night && zombies.length < 5 && Math.random() < dt * 0.4) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      const zx = Math.max(CELL, Math.min(COLS * CELL - CELL, player.gx + side * (W * 0.7)));
-      const gx = Math.floor(zx / CELL), gy = groundAt(gx);
-      zombies.push({ x: gx * CELL + CELL / 2, y: (gy - 2) * CELL, vy: 0, hp: 2, knock: 0 });
+      const zx = Math.max(CELL, Math.min(COLS * CELL - CELL, player.gx + side * (W * 0.75)));
+      const gxz = Math.floor(zx / CELL), gy = groundAt(gxz);
+      zombies.push({ x: gxz * CELL + CELL / 2, y: (gy - 2) * CELL, vy: 0, knock: 0, walk: Math.random() * 6 });
     }
+    // zombie physics: blocked by walls (can only step up 1 block)
     for (const z of zombies) {
+      if (z.dead) { z.fadeT += dt; continue; }
       const dir = Math.sign(player.gx - z.x) || 1;
-      z.x += dir * 55 * dt + (z.knock || 0) * dt;
-      if (z.knock) z.knock *= 0.9;
-      // gravity + ground
-      z.vy += 2100 * dt;
+      let nx = z.x + dir * 58 * dt + (z.knock || 0) * dt;
+      if (z.knock) z.knock *= 0.88;
+      const feetRow = Math.floor((z.y + CELL * 1.8 - 4) / CELL);
+      const headRow = Math.floor((z.y + 6) / CELL);
+      const col = Math.floor((nx + dir * CELL * 0.5) / CELL);
+      if (solidAt(col, feetRow) || solidAt(col, headRow)) {
+        if (!solidAt(col, feetRow - 1) && !solidAt(col, feetRow - 2) && !solidAt(col, headRow - 1)) {
+          z.y = (feetRow - 1) * CELL - CELL * 1.8 + 2; z.vy = 0;
+        } else nx = z.x; // wall: can't pass through buildings
+      }
+      z.x = nx; z.walk += dt * 8;
+      z.vy += 2200 * dt;
       let zny = z.y + z.vy * dt;
-      const zgx = Math.floor(z.x / CELL), zgyB = Math.floor((zny + CELL * 1.8) / CELL);
+      const zgx = Math.max(0, Math.min(COLS - 1, Math.floor(z.x / CELL)));
+      const zgyB = Math.floor((zny + CELL * 1.8) / CELL);
       if (solidAt(zgx, zgyB)) { zny = zgyB * CELL - CELL * 1.8; z.vy = 0; }
-      // step up
-      const zgxF = Math.floor((z.x + dir * CELL * 0.6) / CELL), zgyF = Math.floor((z.y + CELL) / CELL);
-      if (solidAt(zgxF, zgyF) && !solidAt(zgxF, zgyF - 1) && !solidAt(zgxF, zgyF - 2)) zny = (zgyF - 2) * CELL + 2, z.vy = 0;
       z.y = zny;
       // touch player?
       const prr = playerRect();
-      if (Math.abs(z.x - player.gx) < CELL * 0.9 && z.y < prr.y + prr.h && z.y + CELL * 1.8 > prr.y) {
+      if (player.hurtCd <= 0 && Math.abs(z.x - player.gx) < CELL * 0.9 && z.y < prr.y + prr.h && z.y + CELL * 1.8 > prr.y) {
         hearts--; updHearts();
-        z.knock = (z.x < player.gx ? -1 : 1) * 400;
-        player.vy = -400;
+        player.hurtCd = 1.2;
+        z.knock = (z.x < player.gx ? -1 : 1) * 420;
+        player.vy = -420;
         if (hearts <= 0) {
           playing = false;
           document.getElementById('over').classList.remove('hidden');
         }
       }
     }
-    zombies = zombies.filter(z => !z.dead);
-    if (!night) zombies = zombies.filter(z => { z.fade = (z.fade || 0) + dt; return z.fade < 1; });
+    zombies = zombies.filter(z => !z.dead || z.fadeT < 0.6);
+    if (!night) zombies.forEach(z => { if (!z.dead) { z.dead = true; z.fadeT = 0; } });
   }
   // draw world
   if (world) {
@@ -325,33 +516,39 @@ function loop(now) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const id = world[y][x];
       if (!id) continue;
-      const b = BLOCKS.find(b => b.id === id);
+      const b = BID[id];
       const px = x * CELL - cam.x, py = y * CELL - cam.y;
       ctx.fillStyle = b.c;
       ctx.fillRect(px, py, CELL, CELL);
-      ctx.fillStyle = id === 5 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.18)';
-      ctx.fillRect(px, py, CELL, 5);
+      ctx.fillStyle = id === 7 ? 'rgba(255,255,255,.35)' : (b.top || 'rgba(255,255,255,.18)');
+      ctx.fillRect(px, py, CELL, id === 7 ? 8 : 6);
       ctx.fillStyle = 'rgba(0,0,0,.12)';
-      ctx.fillRect(px, py + CELL - 5, CELL, 5);
+      ctx.fillRect(px, py + CELL - 6, CELL, 6);
       ctx.strokeStyle = 'rgba(0,0,0,.08)';
       ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
+      const k = x + ',' + y;
+      if (digHits[k]) {
+        ctx.fillStyle = 'rgba(0,0,0,' + (0.18 * digHits[k]) + ')';
+        ctx.fillRect(px, py, CELL, CELL);
+      }
     }
   }
-  // zombies
+  // zombies (drawn humanoid, arms forward)
   for (const z of zombies) {
-    ctx.globalAlpha = z.fade ? 1 - z.fade : 1;
-    ctx.font = Math.floor(CELL * 1.4) + 'px serif';
-    ctx.fillText('🧟', z.x - cam.x, z.y - cam.y + CELL);
+    if (z.dead) ctx.globalAlpha = Math.max(0, 1 - z.fadeT / 0.6);
+    drawHuman(z.x - cam.x, z.y + CELL * 1.8 - cam.y, {
+      skin: '#6fa34a', shirt: '#4a5560', pants: '#3a4250', hair: '#2c3a24',
+      face: Math.sign(player ? player.gx - z.x : 1) || 1, armsFront: true, torn: true,
+      walk: z.walk, eye: '#5a1010'
+    });
     ctx.globalAlpha = 1;
   }
-  // player
+  // player (bigger, bright outline so it stands out)
   if (player) {
-    ctx.font = Math.floor(CELL * 1.5) + 'px serif';
-    ctx.save();
-    ctx.translate(player.gx - cam.x, player.gy - cam.y + CELL * 0.9);
-    ctx.scale(player.face, 1);
-    ctx.fillText('🧍', 0, 0);
-    ctx.restore();
+    drawHuman(player.gx - cam.x, player.gy + CELL * 1.8 - cam.y, {
+      skin: '#f2c89b', shirt: '#1f6fd6', pants: '#24405e', hair: '#3b2a1a',
+      face: player.face, walk: player.walk, glow: true
+    });
   }
   // night tint
   if (night && playing) {
@@ -361,12 +558,18 @@ function loop(now) {
   // time indicator
   if (playing) {
     ctx.font = '15px Tajawal, sans-serif'; ctx.fillStyle = night ? '#fff' : '#5c4a1e';
-    ctx.fillText(night ? '🌙 ليل — خد بالك من الزومبي!' : '☀️ نهار — ابني براحتك', W / 2, H - 20);
+    const hint = mode === 'dig' ? '⛏️ دوس على بلوك تحفره' : mode === 'sword' ? '⚔️ دوس على زومبي تضربه' : '🧱 دوس تبني بالمادة المختارة';
+    ctx.fillText((night ? '🌙 ليل — خد بالك من الزومبي! ' : '☀️ نهار — ') + hint, W / 2, H - 96);
   }
+  if (mapOpen && world) drawMap();
+  if (location.search.includes('state')) document.title = JSON.stringify({ x: Math.round(player && player.gx), y: Math.round(player && player.gy), onG: player && player.onGround, g40: world ? groundAt(40) : -1, tod: Math.round(timeOfDay * 100) / 100, z: zombies.length });
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 if (location.search.includes('play=1')) document.getElementById('startBtn').onclick();
+const mtod = location.search.match(/tod=([0-9.]+)/); if (mtod && player) timeOfDay = parseFloat(mtod[1]);
+if (location.search.includes('ztest=1') && player) { const gy = groundAt(Math.floor(player.gx / CELL) + 6); zombies.push({ x: player.gx + 6 * CELL, y: (gy - 2) * CELL, vy: 0, knock: 0, walk: 0 }); }
+if (location.search.includes('map=1')) setTimeout(() => document.getElementById('mapBtn').onclick(), 300);
 </script>
 </body>
 </html>
