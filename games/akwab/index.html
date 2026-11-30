@@ -104,16 +104,25 @@ function draw(){
   x.fillStyle = '#5a4230';
   x.beginPath(); x.ellipse(W/2, H*0.62, W*0.48, 26, 0, 0, 7); x.fill();
   const cy = H*0.55;
-  for (const cp of cups){
-    let lift = 0;
+  const order = cups.filter(cp => !anim || (cp !== anim.a && cp !== anim.b));
+  if (anim) order.push(anim.a, anim.b);
+  let ballPos = null;
+  for (const cp of order){
+    let lift = 0, scale = 1, fwd = 0;
     if (phase === 'show' && cp.slot === ballCup) lift = Math.min(liftT, 1) * 70;
     if (phase === 'reveal' && cp.slot === reveal) lift = Math.min(liftT, 1) * 70;
+    if (anim && (cp === anim.a || cp === anim.b)){
+      const sv = Math.sin(Math.PI * (anim.k || 0));
+      fwd = sv * 22;
+      scale = 1 + sv * 0.22;
+    }
     if ((phase === 'show' || phase === 'reveal') && cp.slot === ballCup){
       x.font = '34px serif'; x.textAlign = 'center';
-      x.fillText('⚽', cp.x, cy + 34);
+      x.fillText('\u26BD', cp.x, cy + 34);
     }
     x.save();
-    x.translate(cp.x, cy - lift);
+    x.translate(cp.x, cy - lift + fwd);
+    x.scale(scale, scale);
     x.fillStyle = '#c0392b';
     x.beginPath();
     x.moveTo(-W*0.1, 50); x.lineTo(-W*0.075, -40); x.quadraticCurveTo(0, -62, W*0.075, -40); x.lineTo(W*0.1, 50);
@@ -121,6 +130,13 @@ function draw(){
     x.fillStyle = '#e74c3c';
     x.beginPath(); x.ellipse(0, -40, W*0.075, 10, 0, 0, 7); x.fill();
     x.restore();
+    if (phase === 'shuffle' && cp.slot === ballCup){
+      ballPos = { px: cp.x, py: cy + fwd - 60*scale - 26 };
+    }
+  }
+  if (ballPos){
+    x.font = '26px serif'; x.textAlign = 'center';
+    x.fillText('\u26BD', ballPos.px, ballPos.py);
   }
 }
 function loop(){
@@ -130,7 +146,9 @@ function loop(){
     const ease = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
     anim.a.x = anim.ax + (anim.bx - anim.ax) * ease;
     anim.b.x = anim.bx + (anim.ax - anim.bx) * ease;
+    anim.k = k;
     if (k >= 1){
+      if (ballCup === anim.as) ballCup = anim.bs; else if (ballCup === anim.bs) ballCup = anim.as;
       anim.a.slot = anim.bs; anim.b.slot = anim.as;
       anim.a.x = cupX(anim.bs); anim.b.x = cupX(anim.as);
       const f = anim.onEnd; anim = null;
