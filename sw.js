@@ -1,4 +1,4 @@
-const CACHE = 'maro-games-v6';
+const CACHE = 'maro-games-v7';
 const PRECACHE = [
   '/',
   '/index.html',
