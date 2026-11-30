@@ -5,149 +5,289 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>مزرعتي الصغيرة | LAABORA</title>
 <style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
   * { margin:0; padding:0; box-sizing:border-box; }
-  html,body { min-height:100%; background:#e8f4d8; font-family:'Segoe UI',Tahoma,sans-serif; }
-  body { display:flex; flex-direction:column; align-items:center; padding:10px; }
-  #hud { width:min(96vw,520px); display:flex; justify-content:space-between; align-items:center; background:#fff; border-radius:12px; padding:8px 14px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
-  #coins { font-size:22px; font-weight:800; color:#b8860b; }
-  #inv { font-size:15px; color:#555; }
-  #plots { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:min(96vw,520px); }
-  .plot { aspect-ratio:1; border-radius:10px; background:#a9805a; border:0; cursor:pointer; font-size:34px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:inherit; }
-  .plot small { font-size:11px; color:#fff; background:rgba(0,0,0,.35); border-radius:6px; padding:1px 6px; }
-  .plot.ready { background:#6fbf5a; animation:pulse 1s infinite; }
-  @keyframes pulse { 50% { transform:scale(1.04); } }
-  #seedbar { display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; justify-content:center; }
-  .seed { border:2px solid transparent; background:#fff; border-radius:10px; padding:6px 12px; font-size:15px; cursor:pointer; font-family:inherit; }
-  .seed.sel { border-color:#6fbf5a; font-weight:800; }
-  #animals, #orders { width:min(96vw,520px); background:#fff; border-radius:12px; padding:10px 14px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
-  h2 { font-size:17px; margin:0 0 6px; }
-  .order { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-top:1px dashed #eee; font-size:15px; }
-  .order button { background:#6fbf5a; color:#fff; border:0; border-radius:8px; padding:5px 14px; font-weight:700; cursor:pointer; font-family:inherit; }
-  .order button:disabled { background:#ccc; cursor:default; }
-  .animal { display:inline-block; font-size:30px; margin:0 6px; position:relative; cursor:pointer; background:none; border:0; }
-  .animal .badge { position:absolute; top:-6px; left:-6px; background:#ffd75e; border-radius:50%; width:20px; height:20px; font-size:12px; display:flex; align-items:center; justify-content:center; }
-  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    background:rgba(60,90,40,.9); color:#fff; text-align:center; z-index:10; padding:20px; }
-  #overlay h1 { font-size:40px; margin-bottom:8px; }
-  #overlay p { font-size:16px; opacity:.9; max-width:340px; line-height:1.8; margin-bottom:20px; }
-  #overlay button { background:#ffd75e; color:#3c5a28; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  html, body { height:100%; overflow:hidden; background:#7ec850; font-family:'Tajawal',sans-serif; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  #scene { display:block; width:100vw; height:100vh; }
+  #hud { position:fixed; top:8px; right:10px; left:10px; display:flex; justify-content:space-between; align-items:center; z-index:5; pointer-events:none; }
+  #coins { background:rgba(255,255,255,.92); border-radius:999px; padding:6px 16px; font-size:20px; font-weight:700; color:#92610a; box-shadow:0 2px 6px rgba(0,0,0,.15); }
+  #cap { background:rgba(255,255,255,.85); border-radius:999px; padding:6px 14px; font-size:14px; color:#3c5a28; }
+  #shopBtn { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,#8bc34a,#558b2f); color:#fff; border:0; border-radius:999px; padding:13px 40px; font-family:inherit; font-size:19px; font-weight:700; cursor:pointer; box-shadow:0 6px 16px rgba(60,90,40,.4); z-index:6; }
+  #shop { position:fixed; bottom:0; right:0; left:0; background:#fffdf5; border-radius:20px 20px 0 0; box-shadow:0 -6px 24px rgba(0,0,0,.25); z-index:8; padding:14px 16px 20px; transform:translateY(110%); transition:transform .25s; max-height:62vh; overflow-y:auto; }
+  #shop.open { transform:none; }
+  #shop h2 { font-size:18px; color:#3c5a28; margin-bottom:10px; }
+  .item { display:flex; align-items:center; justify-content:space-between; padding:9px 4px; border-top:1px dashed #e5e0d0; }
+  .item .info { display:flex; align-items:center; gap:10px; font-size:15px; color:#444; }
+  .item .info .ic { font-size:28px; }
+  .item .info small { display:block; color:#999; font-size:12px; }
+  .buy { background:#ffd75e; color:#5b4304; border:0; border-radius:10px; padding:8px 16px; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .buy:disabled { background:#ddd; color:#999; cursor:default; }
+  #closeShop { width:100%; margin-top:10px; background:none; border:0; color:#888; font-family:inherit; font-size:14px; cursor:pointer; }
+  #toast { position:fixed; top:64px; left:50%; transform:translateX(-50%); background:rgba(40,60,25,.92); color:#fff; border-radius:999px; padding:8px 22px; font-size:15px; z-index:9; opacity:0; transition:opacity .3s; pointer-events:none; }
+  #overlay { position:fixed; inset:0; background:rgba(46,80,30,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  #overlay h1 { font-size:42px; font-weight:700; }
+  #overlay p { font-size:16px; opacity:.92; max-width:340px; line-height:1.8; }
+  #overlay .btn { background:#ffd75e; color:#3c5a28; border:0; border-radius:14px; padding:14px 44px; font-family:inherit; font-size:20px; font-weight:700; cursor:pointer; }
   .hidden { display:none !important; }
 </style>
 </head>
 <body>
-<div id="hud"><div id="coins">🪙 0</div><div id="inv"></div></div>
-<div id="seedbar"></div>
-<div id="plots"></div>
-<div id="animals"><h2>الحيوانات</h2><div id="animalRow"></div><small style="color:#888">دوس على الحيوان لما يظهر عنده إنتاج</small></div>
-<div id="orders"><h2>الطلبات</h2><div id="orderList"></div></div>
+<canvas id="scene"></canvas>
+<div id="hud"><div id="coins">🪙 0</div><div id="cap"></div></div>
+<button id="shopBtn">🛒 السوق</button>
+<div id="shop">
+  <h2>السوق</h2>
+  <div id="items"></div>
+  <button id="closeShop">إغلاق ▼</button>
+</div>
+<div id="toast"></div>
 <div id="overlay">
-  <h1>مزرعتي الصغيرة</h1>
-  <p>ازرع المحاصيل واستنى تكبر، احصدها، ونفّذ الطلبات عشان تكسب فلوس. البقرة والفرخة بيدوا لبن وبيض. تقدمك بيتسجل على جهازك لوحده.</p>
-  <button id="start">ابدأ</button>
+  <h1>🌾 مزرعتي الصغيرة</h1>
+  <p>ابني مزرعتك بنفسك: ازرع البقاع واحصد، اشتري حيوانات وبيوت ليها، ووسّع مزرعتك بالفلوس اللي بتكسبها. دوس على البقعة عشان تزرع أو تحصد، ودوس على الحيوان لما يطلع له إنتاج. تقدّمك محفوظ على جهازك.</p>
+  <button class="btn" id="start">ابدأ</button>
 </div>
 <script>
-const CROPS = {
-  wheat:  { name:'قمح',    seed:'🌾', grow:20, cost:2,  emoji:'🌾' },
-  carrot: { name:'جزر',    seed:'🥕', grow:35, cost:5,  emoji:'🥕' },
-  tomato: { name:'طماطم', seed:'🍅', grow:60, cost:10, emoji:'🍅' },
-};
-const ANIMALS = [
-  { e:'🐄', prod:'🥛', every:45 },
-  { e:'🐔', prod:'🥚', every:30 },
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  layoutScene();
+}
+window.addEventListener('resize', resize);
+
+const bg = new Image();
+let bgReady = false;
+bg.onload = () => { bgReady = true; };
+bg.src = '/games/mazraa/farm-bg.jpg';
+
+const CROPS = [
+  { name: 'قمح',   cost: 3,  sell: 7,  grow: 18, stages: ['🌱', '🌿', '🌾'] },
+  { name: 'جزر',   cost: 6,  sell: 14, grow: 30, stages: ['🌱', '🌿', '🥕'] },
+  { name: 'طماطم', cost: 12, sell: 30, grow: 50, stages: ['🌱', '🌿', '🍅'] },
 ];
-let S, sel = 'wheat', timer = null;
-const $ = id => document.getElementById(id);
-function load(){
-  try { S = JSON.parse(localStorage.getItem('mazraa_save')) || null; } catch(e) { S = null; }
-  if (!S) S = { coins: 15, plots: Array(8).fill(null), inv: {}, animals: [0, 0], orders: [] };
-  if (!S.orders.length) { makeOrder(); makeOrder(); }
+const ANIMAL_TYPES = {
+  chicken: { name: 'فرخة', e: '🐔', prod: '🥚', pname: 'بيضة', every: 25, sell: 6,  cost: 20 },
+  sheep:   { name: 'خروف', e: '🐑', prod: '🧶', pname: 'صوف',  every: 45, sell: 16, cost: 45 },
+  cow:     { name: 'بقرة', e: '🐄', prod: '🥛', pname: 'لبن',  every: 70, sell: 32, cost: 90 },
+};
+const PLOT_COST = n => 15 + n * 10;       // next plot price grows
+const BARN_COST = l => 60 + l * 50;       // barn upgrade price grows
+const BARN_CAP = l => 2 + l * 2;          // animal capacity per barn level
+
+let S; // state
+function freshState() {
+  return { coins: 40, barn: 1, plots: [ { crop: null, t: 0 }, { crop: null, t: 0 } ], animals: [ { type: 'chicken', t: 0, ready: false, x: 0, y: 0, dx: 0, dy: 0, wt: 0 } ] };
 }
-function save(){ localStorage.setItem('mazraa_save', JSON.stringify(S)); }
-function makeOrder(){
-  const pool = ['wheat','wheat','carrot','carrot','tomato','🥛','🥚'];
-  const n = 1 + (Math.random()*2|0);
-  const items = {};
-  for (let i = 0; i < n; i++){
-    const k = pool[(Math.random()*pool.length)|0];
-    items[k] = (items[k]||0) + 1 + (Math.random()*2|0);
+function save() { localStorage.setItem('mazraa_v2', JSON.stringify(S)); }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem('mazraa_v2')); if (s && s.plots) return s; } catch (e) {}
+  return freshState();
+}
+
+// layout: plot grid in the lower-left meadow, pen on the right
+let plotRects = [], penRect = { x: 0, y: 0, w: 0, h: 0 };
+function layoutScene() {
+  plotRects = [];
+  const n = S ? S.plots.length : 2;
+  const cols = Math.min(4, Math.ceil(Math.sqrt(n + 1)));
+  const size = Math.min(W * 0.17, 86);
+  const x0 = W * 0.06, y0 = H * 0.52;
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    plotRects.push({ x: x0 + c * (size + 10), y: y0 + r * (size + 10), s: size });
   }
-  const reward = Object.entries(items).reduce((sum, [k, q]) =>
-    sum + q * (CROPS[k] ? CROPS[k].cost*2 : 8), 5);
-  S.orders.push({ items, reward });
+  penRect = { x: W * 0.55, y: H * 0.55, w: W * 0.4, h: H * 0.32 };
 }
-function inv(k){ return S.inv[k] || 0; }
-function addInv(k, q){ S.inv[k] = inv(k) + q; }
-function label(k){ return CROPS[k] ? CROPS[k].emoji + ' ' + CROPS[k].name : k; }
-function render(){
-  $('coins').textContent = '🪙 ' + S.coins;
-  $('inv').textContent = Object.entries(S.inv).filter(([,q]) => q>0).map(([k,q]) => label(k)+'×'+q).join('  ') || 'المخزون فاضي';
-  $('seedbar').innerHTML = Object.entries(CROPS).map(([k, cp]) =>
-    `<button class="seed ${k===sel?'sel':''}" data-s="${k}">${cp.seed} ${cp.name} (${cp.cost}🪙)</button>`).join('');
-  $('seedbar').querySelectorAll('.seed').forEach(b => b.addEventListener('click', () => { sel = b.dataset.s; render(); }));
-  $('plots').innerHTML = '';
-  const now = Date.now();
-  S.plots.forEach((p, i) => {
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(t._to); t._to = setTimeout(() => t.style.opacity = 0, 1800);
+}
+function updHud() {
+  document.getElementById('coins').textContent = '🪙 ' + S.coins;
+  document.getElementById('cap').textContent = `🐾 ${S.animals.length}/${BARN_CAP(S.barn)} · حظيرة ${S.barn}`;
+  save();
+}
+
+function buildShop() {
+  const el = document.getElementById('items');
+  el.innerHTML = '';
+  const items = [
+    { ic: '🟫', name: 'بقعة أرض جديدة', desc: 'ازرع محصول زيادة', price: PLOT_COST(S.plots.length), act: () => { S.plots.push({ crop: null, t: 0 }); layoutScene(); toast('بقعة جديدة جاهزة!'); } },
+    { ic: '🐔', name: 'فرخة', desc: 'بيضة كل شوية (+٦)', price: ANIMAL_TYPES.chicken.cost, cap: true, act: () => addAnimal('chicken') },
+    { ic: '🐑', name: 'خروف', desc: 'صوف كل شوية (+١٦)', price: ANIMAL_TYPES.sheep.cost, cap: true, act: () => addAnimal('sheep') },
+    { ic: '🐄', name: 'بقرة', desc: 'لبن كل شوية (+٣٢)', price: ANIMAL_TYPES.cow.cost, cap: true, act: () => addAnimal('cow') },
+    { ic: '🛖', name: 'توسعة الحظيرة', desc: 'مكان لحيوانين زيادة', price: BARN_COST(S.barn), act: () => { S.barn++; toast('الحظيرة اتوسعت!'); } },
+  ];
+  for (const it of items) {
+    const row = document.createElement('div'); row.className = 'item';
+    const capped = it.cap && S.animals.length >= BARN_CAP(S.barn);
+    row.innerHTML = `<div class="info"><span class="ic">${it.ic}</span><span>${it.name}<small>${it.desc}${capped ? ' · الحظيرة مليانة، وسّعها الأول' : ''}</small></span></div>`;
     const b = document.createElement('button');
-    b.className = 'plot';
-    if (!p) b.innerHTML = '<small>ازرع</small>';
-    else {
-      const left = Math.ceil((p.ready - now)/1000);
-      if (left <= 0){ b.classList.add('ready'); b.innerHTML = CROPS[p.crop].emoji + '<small>احصد!</small>'; }
-      else b.innerHTML = '🌱<small>' + left + ' ث</small>';
+    b.className = 'buy'; b.textContent = `🪙 ${it.price}`;
+    b.disabled = capped || S.coins < it.price;
+    b.onclick = () => {
+      if (S.coins < it.price) return;
+      S.coins -= it.price;
+      it.act();
+      updHud(); buildShop();
+    };
+    row.appendChild(b);
+    el.appendChild(row);
+  }
+}
+function addAnimal(type) {
+  S.animals.push({ type, t: 0, ready: false, x: Math.random(), y: Math.random(), dx: 0, dy: 0, wt: 0 });
+  toast(ANIMAL_TYPES[type].name + ' جديدة في المزرعة!');
+}
+
+// interactions
+function tap(x, y) {
+  // plots
+  for (let i = 0; i < plotRects.length; i++) {
+    const r = plotRects[i], p = S.plots[i];
+    if (x >= r.x && x <= r.x + r.s && y >= r.y && y <= r.y + r.s) {
+      if (!p.crop) { selPlot = i; showSeeds(x, y); }
+      else if (p.t >= p.crop.grow) {
+        S.coins += p.crop.sell;
+        toast(`بعت ${p.crop.name} بـ ${p.crop.sell} 🪙`);
+        p.crop = null; p.t = 0;
+        updHud(); buildShop();
+      } else toast('لسه بيكبر... 🌱');
+      return;
     }
-    b.addEventListener('click', () => clickPlot(i));
-    $('plots').appendChild(b);
-  });
-  $('animalRow').innerHTML = '';
-  ANIMALS.forEach((a, i) => {
-    const b = document.createElement('button');
-    b.className = 'animal';
-    const ready = S.animals[i] >= a.every;
-    b.innerHTML = a.e + (ready ? '<span class="badge">' + a.prod + '</span>' : '');
-    b.addEventListener('click', () => {
-      if (S.animals[i] >= a.every){ S.animals[i] = 0; addInv(a.prod, 1); save(); render(); }
-    });
-    $('animalRow').appendChild(b);
-  });
-  $('orderList').innerHTML = '';
-  S.orders.forEach((o, i) => {
-    const d = document.createElement('div');
-    d.className = 'order';
-    const can = Object.entries(o.items).every(([k, q]) => inv(k) >= q);
-    d.innerHTML = '<span>' + Object.entries(o.items).map(([k,q]) => label(k)+'×'+q).join(' + ') + '</span>';
-    const btn = document.createElement('button');
-    btn.textContent = 'بيع بـ ' + o.reward + '🪙';
-    btn.disabled = !can;
-    btn.addEventListener('click', () => {
-      Object.entries(o.items).forEach(([k, q]) => addInv(k, -q));
-      S.coins += o.reward;
-      S.orders.splice(i, 1); makeOrder();
-      save(); render();
-    });
-    d.appendChild(btn);
-    $('orderList').appendChild(d);
-  });
-}
-function clickPlot(i){
-  const now = Date.now();
-  const p = S.plots[i];
-  if (!p){
-    const cp = CROPS[sel];
-    if (S.coins < cp.cost) return;
-    S.coins -= cp.cost;
-    S.plots[i] = { crop: sel, ready: now + cp.grow*1000 };
-  } else if (now >= p.ready){
-    addInv(p.crop, 1 + (Math.random() < 0.25 ? 1 : 0));
-    S.plots[i] = null;
   }
-  save(); render();
+  // animals
+  for (const a of S.animals) {
+    const ax = penRect.x + a.x * penRect.w, ay = penRect.y + a.y * penRect.h;
+    if (Math.hypot(x - ax, y - ay) < 34) {
+      if (a.ready) {
+        const T = ANIMAL_TYPES[a.type];
+        S.coins += T.sell;
+        toast(`بعت ${T.pname} بـ ${T.sell} 🪙`);
+        a.ready = false; a.t = 0;
+        updHud(); buildShop();
+      } else toast('الحيوان لسه مش جاهز 🐾');
+      return;
+    }
+  }
 }
-timer = setInterval(() => {
-  ANIMALS.forEach((a, i) => { if (S.animals[i] < a.every) S.animals[i]++; });
-  save(); render();
-}, 1000);
-$('start').addEventListener('click', () => document.getElementById('overlay').classList.add('hidden'));
-load(); render();
+// seed picker popup (simple prompt via toast row)
+let selPlot = -1;
+function showSeeds(x, y) {
+  const p = S.plots[selPlot];
+  const menu = document.createElement('div');
+  menu.style.cssText = 'position:fixed;z-index:9;background:#fffdf5;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);padding:10px;display:flex;gap:8px';
+  menu.style.left = Math.max(8, Math.min(W - 220, x - 100)) + 'px';
+  menu.style.top = Math.max(60, y - 90) + 'px';
+  CROPS.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'buy';
+    b.style.fontSize = '17px';
+    b.textContent = `${c.stages[2]} ${c.cost}`;
+    b.disabled = S.coins < c.cost;
+    b.onclick = () => {
+      S.coins -= c.cost;
+      p.crop = c; p.t = 0;
+      updHud(); buildShop();
+      menu.remove();
+    };
+    menu.appendChild(b);
+  });
+  const x2 = document.createElement('button');
+  x2.className = 'buy'; x2.style.background = '#eee'; x2.textContent = '✖';
+  x2.onclick = () => menu.remove();
+  menu.appendChild(x2);
+  document.body.appendChild(menu);
+  setTimeout(() => { const h = ev => { if (!menu.contains(ev.target)) { menu.remove(); removeEventListener('pointerdown', h); } }; addEventListener('pointerdown', h); }, 10);
+}
+canvas.addEventListener('pointerdown', e => tap(e.clientX, e.clientY));
+
+// drawing
+function drawPlot(r, p) {
+  ctx.fillStyle = '#8d6e4c';
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.s, r.s, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(r.x + 6, r.y + i * r.s / 4); ctx.lineTo(r.x + r.s - 6, r.y + i * r.s / 4); ctx.stroke(); }
+  if (p.crop) {
+    const k = Math.min(2, Math.floor(p.t / p.crop.grow * 3));
+    const sz = 20 + k * 9;
+    ctx.font = sz + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.crop.stages[k], r.x + r.s / 2, r.y + r.s / 2);
+    if (p.t >= p.crop.grow) {
+      ctx.fillStyle = 'rgba(255,215,94,.35)';
+      ctx.beginPath(); ctx.roundRect(r.x, r.y, r.s, r.s, 10); ctx.fill();
+      ctx.fillStyle = '#92610a'; ctx.font = 'bold 13px Tajawal';
+      ctx.fillText('احصد!', r.x + r.s / 2, r.y + r.s - 12);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = '22px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('➕', r.x + r.s / 2, r.y + r.s / 2);
+  }
+}
+function drawPen() {
+  ctx.strokeStyle = '#a0522d'; ctx.lineWidth = 5; ctx.setLineDash([14, 10]);
+  ctx.beginPath(); ctx.roundRect(penRect.x, penRect.y, penRect.w, penRect.h, 14); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '13px Tajawal'; ctx.textAlign = 'center';
+  ctx.fillText('حظيرة الحيوانات', penRect.x + penRect.w / 2, penRect.y - 8);
+}
+function drawAnimal(a, dt) {
+  const T = ANIMAL_TYPES[a.type];
+  // wander
+  a.wt -= dt;
+  if (a.wt <= 0) { a.dx = (Math.random() - .5) * .12; a.dy = (Math.random() - .5) * .12; a.wt = 1 + Math.random() * 2; }
+  a.x = Math.max(0.05, Math.min(0.95, a.x + a.dx * dt));
+  a.y = Math.max(0.08, Math.min(0.92, a.y + a.dy * dt));
+  const ax = penRect.x + a.x * penRect.w, ay = penRect.y + a.y * penRect.h;
+  ctx.font = '38px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(T.e, ax, ay);
+  if (a.ready) {
+    ctx.font = '22px serif';
+    ctx.fillText(T.prod, ax + 22, ay - 24);
+    ctx.fillStyle = '#92610a'; ctx.font = 'bold 11px Tajawal';
+    ctx.fillText('اجمع!', ax + 22, ay - 42);
+  }
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  // grow
+  for (const p of S.plots) if (p.crop && p.t < p.crop.grow) p.t += dt;
+  for (const a of S.animals) { const T = ANIMAL_TYPES[a.type]; if (!a.ready) { a.t += dt; if (a.t >= T.every) a.ready = true; } }
+
+  ctx.clearRect(0, 0, W, H);
+  if (bgReady) {
+    // cover-fit the square bg
+    const sc = Math.max(W / bg.width, H / bg.height);
+    const bw = bg.width * sc, bh = bg.height * sc;
+    ctx.drawImage(bg, (W - bw) / 2, (H - bh) / 2, bw, bh);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#87ceeb'); g.addColorStop(0.5, '#aee2a0'); g.addColorStop(1, '#7ec850');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  drawPen();
+  for (let i = 0; i < plotRects.length; i++) drawPlot(plotRects[i], S.plots[i]);
+  for (const a of S.animals) drawAnimal(a, dt);
+  requestAnimationFrame(loop);
+}
+
+S = load();
+resize();
+updHud();
+buildShop();
+document.getElementById('shopBtn').onclick = () => { document.getElementById('shop').classList.toggle('open'); buildShop(); };
+document.getElementById('closeShop').onclick = () => document.getElementById('shop').classList.remove('open');
+document.getElementById('start').onclick = () => document.getElementById('overlay').classList.add('hidden');
+requestAnimationFrame(loop);
 if (location.search.includes('play=1')) document.getElementById('overlay').classList.add('hidden');
 </script>
 </body>
