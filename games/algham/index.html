@@ -29,21 +29,26 @@
 </style>
 </head>
 <body>
-<div id="hud"><div id="mines">💣 10</div><div id="timer">0 ث</div><div id="best">أحسن وقت: -</div></div>
+<div id="hud"><div id="mines">💣 10</div><div id="turn" style="font-size:14px;opacity:.9;margin-top:2px"></div><div id="timer">0 ث</div><div id="best">أحسن وقت: -</div></div>
 <button id="flagbtn">🚩 وضع العلامة</button>
 <div id="board"></div>
 <div id="overlay">
   <h1>كنز الألغام</h1>
-  <p id="howto">افتح المربعات واحدة واحدة من غير ما تدوس على لغم! الرقم بيقولك قد إيه لغم حوالينه. دوس زرار 🚩 عشان تحط علامة على اللغم. أول نقطة دايمًا آمنة!</p>
+  <p id="howto">افتح المربعات من غير ما تدوس على لغم! الرقم بيقولك قد إيه لغم حوالينه. لوحدك: خلّص اللوحة في أسرع وقت. لاعبين: بالدور كل واحد يفتح مربع، واللي يدوس على لغم يخسر!</p>
   <div id="msg"></div>
-  <button id="start">ابدأ</button>
+  <div>
+    <button id="btn1">لاعب واحد ⏱️</button>
+    <button id="btn2" style="background:#5ab8e0">لاعبين 👥</button>
+  </div>
 </div>
 <script>
 const board = document.getElementById('board');
 const minesEl = document.getElementById('mines'), timerEl = document.getElementById('timer'), bestEl = document.getElementById('best');
 const flagBtn = document.getElementById('flagbtn');
+const turnEl = document.getElementById('turn');
 const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
-const startBtn = document.getElementById('start');
+const btn1 = document.getElementById('btn1'), btn2 = document.getElementById('btn2');
+let mode = 1, curP = 1;
 const N = 8, MINES = 10;
 let best = +(localStorage.getItem('algham_best')||0);
 bestEl.textContent = best ? 'أحسن وقت: ' + best + ' ث' : 'أحسن وقت: -';
@@ -97,9 +102,23 @@ function onTap(e){
     started = true; setup(i);
     tickTimer = setInterval(() => { secs++; timerEl.textContent = secs + ' ث'; }, 1000);
   }
-  if (mineSet.has(i)){ boom(i); return; }
+  if (mineSet.has(i)){
+    if (mode === 2){ duelEnd(i); return; }
+    boom(i); return;
+  }
   open(i);
-  if (openedCount === N*N - MINES) win();
+  if (openedCount === N*N - MINES){ win(); return; }
+  if (mode === 2){
+    curP = curP === 1 ? 2 : 1;
+    turnEl.textContent = curP === 1 ? 'دور الأحمر 🔴' : 'دور الأزرق 🔵';
+  }
+}
+function duelEnd(i){
+  over = true; clearInterval(tickTimer);
+  mineSet.forEach(m => { cells[m].textContent = '💣'; cells[m].classList.add('open'); });
+  cells[i].style.background = '#e05656';
+  msg.textContent = (curP === 1 ? 'الأحمر 🔴' : 'الأزرق 🔵') + ' داس على لغم! كسب ' + (curP === 1 ? 'الأزرق 🔵🎉' : 'الأحمر 🔴🎉');
+  overlay.classList.remove('hidden');
 }
 function open(i){
   const el = cells[i];
@@ -114,17 +133,21 @@ function boom(i){
   mineSet.forEach(m => { cells[m].textContent = '💣'; cells[m].classList.add('open'); });
   cells[i].style.background = '#e05656';
   msg.textContent = 'انفجر اللغم! 💥 حاول تاني';
-  startBtn.textContent = 'العب تاني';
   overlay.classList.remove('hidden');
 }
 function win(){
   over = true; clearInterval(tickTimer);
+  if (mode === 2){
+    msg.textContent = 'اللوحة خلصت من غير ألغام! تعادل شرف 🤝';
+    overlay.classList.remove('hidden');
+    return;
+  }
   if (!best || secs < best){ best = secs; localStorage.setItem('algham_best', best); bestEl.textContent = 'أحسن وقت: ' + best + ' ث'; msg.textContent = 'كسبت في ' + secs + ' ثانية — رقم قياسي! 🏆'; }
   else msg.textContent = 'كسبت في ' + secs + ' ثانية! 🏆';
-  startBtn.textContent = 'العب تاني';
   overlay.classList.remove('hidden');
 }
-startBtn.addEventListener('click', () => { build(); overlay.classList.add('hidden'); });
+btn1.addEventListener('click', () => { mode = 1; flagBtn.style.display = ''; turnEl.textContent = ''; build(); overlay.classList.add('hidden'); });
+btn2.addEventListener('click', () => { mode = 2; curP = 1; flagBtn.style.display = 'none'; build(); turnEl.textContent = 'دور الأحمر 🔴'; overlay.classList.add('hidden'); });
 build();
 if (location.search.includes('play=1')){ build(); overlay.classList.add('hidden'); }
 </script>

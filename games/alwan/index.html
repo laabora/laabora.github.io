@@ -43,7 +43,8 @@ const pads = [0,1,2,3].map(i => document.getElementById('p' + i));
 const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), statusEl = document.getElementById('status');
 const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
 const startBtn = document.getElementById('start');
-const freqs = [261.6, 329.6, 392.0, 523.3];
+const freqs = [261.63, 329.63, 392.00, 523.25];
+const waves = ['sine', 'triangle', 'square', 'sawtooth'];
 let audio = null;
 let best = +(localStorage.getItem('alwan_best')||0);
 bestEl.textContent = 'أحسن نتيجة: ' + best;
@@ -52,7 +53,7 @@ function tone(i, dur){
   try{
     audio = audio || new (window.AudioContext||window.webkitAudioContext)();
     const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freqs[i]; o.type = 'sine';
+    o.frequency.value = freqs[i]; o.type = waves[i];
     g.gain.setValueAtTime(0.15, audio.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur/1000);
     o.connect(g); g.connect(audio.destination);
