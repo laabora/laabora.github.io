@@ -1,4 +1,4 @@
-const CACHE = 'laabora-v11';
+const CACHE = 'laabora-v12';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -102,8 +102,9 @@ self.addEventListener('fetch', (event) => {
 
   if (isHTML) {
     // network-first for pages: updates show on the first reload, cache is the offline fallback
+    // cache:'reload' bypasses GitHub Pages' 10-minute HTTP cache
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'reload' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
