@@ -78,7 +78,7 @@ function drop(){
   if (camTarget() < cam - 1 || cam < camTarget()) cam += (camTarget() - cam) * 1;
   spawn();
 }
-function camTarget(){ return Math.max(0, (stack.length - 4) * BH) * -1; }
+function camTarget(){ return Math.max(0, (stack.length - 4) * BH); }
 function gameOver(){
   state = 'over';
   if (score > best){ best = score; localStorage.setItem('borg_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }

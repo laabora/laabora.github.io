@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>البيض والسلة | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#fef9c3; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#713f12; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.75; }
+  .lives { font-size:24px; letter-spacing:2px; }
+  .overlay { position:fixed; inset:0; background:rgba(254,249,195,.93); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#713f12; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.85; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#84cc16,#4d7c0f); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(77,124,15,.35); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ca8a04; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="lives" id="lives">❤️❤️❤️</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🥚 البيض والسلة</h1>
+  <p>حرّك السلة والحق البيض اللي بيقع من الفراخ! البيضة الدهب بـ ٥ نقط، وبالك من البيض الفاسد الأسود: بياخد قلب. لو وقع منك ٣ بيضات تخسر!</p>
+  <button class="btn" id="startBtn">ابدأ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>انتهت اللعبة</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+let eggs = [], splashes = [], basketX, score = 0, lives = 3, playing = false, spawnT = 0, elapsed = 0;
+let best = +(localStorage.getItem('bayd-best') || 0);
+const BASKET_W = 110, BASKET_H = 46;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function spawn() {
+  const roll = Math.random();
+  const kind = roll < 0.08 ? 'gold' : roll < 0.22 ? 'bad' : 'n';
+  eggs.push({ x: rand(30, W - 30), y: -30, vy: rand(160, 220) + elapsed * 3, kind, rot: rand(0, 6.28), vr: rand(-2, 2) });
+}
+function drawEgg(e) {
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(Math.sin(e.rot) * 0.3);
+  if (e.kind === 'bad') { ctx.fillStyle = '#374151'; }
+  else if (e.kind === 'gold') { const g = ctx.createLinearGradient(-15, -18, 15, 18); g.addColorStop(0, '#fde047'); g.addColorStop(1, '#ca8a04'); ctx.fillStyle = g; }
+  else { const g = ctx.createLinearGradient(-15, -18, 15, 18); g.addColorStop(0, '#fffbeb'); g.addColorStop(1, '#f5e0b8'); ctx.fillStyle = g; }
+  ctx.beginPath(); ctx.ellipse(0, 0, 16, 21, 0, 0, 7); ctx.fill();
+  if (e.kind === 'bad') { ctx.fillStyle = '#6b7280'; ctx.beginPath(); ctx.arc(-4, -5, 4, 0, 7); ctx.arc(5, 6, 3, 0, 7); ctx.fill(); }
+  if (e.kind === 'gold') { ctx.fillStyle = '#fff'; ctx.font = 'bold 16px Tajawal'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('★', 0, 1); }
+  ctx.restore();
+}
+function drawBasket(x) {
+  const y = H - 70;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#a16207';
+  ctx.beginPath(); ctx.moveTo(-BASKET_W/2, 0); ctx.lineTo(BASKET_W/2, 0); ctx.lineTo(BASKET_W/2 - 14, BASKET_H); ctx.lineTo(-BASKET_W/2 + 14, BASKET_H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 3;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * BASKET_W / 5.2, 0); ctx.lineTo(i * (BASKET_W - 24) / 5.2, BASKET_H); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-BASKET_W/2 + 4, BASKET_H/2); ctx.lineTo(BASKET_W/2 - 4, BASKET_H/2); ctx.stroke();
+  ctx.fillStyle = '#854d0e';
+  ctx.beginPath(); ctx.roundRect(-BASKET_W/2 - 4, -8, BASKET_W + 8, 12, 6); ctx.fill();
+  ctx.restore();
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+  document.getElementById('lives').textContent = '❤️'.repeat(Math.max(lives, 0)) || '💔';
+}
+function loseLife() { lives--; updHud(); if (lives <= 0) endGame(); }
+function startGame() {
+  eggs = []; splashes = []; score = 0; lives = 3; elapsed = 0; spawnT = 0.5;
+  basketX = W / 2; playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('bayd-best', best); }
+  document.getElementById('finalScore').textContent = 'جمعت ' + score + ' نقطة';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+
+canvas.addEventListener('touchstart', e => { e.preventDefault(); basketX = e.touches[0].clientX; }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); basketX = e.touches[0].clientX; }, { passive: false });
+canvas.addEventListener('mousemove', e => { if (playing) basketX = e.clientX; });
+let keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; if (!playing && (e.key === ' ' || e.key === 'Enter')) startGame(); });
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#fde68a'); bg.addColorStop(0.7, '#fef9c3'); bg.addColorStop(1, '#d9f99d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // hens on top
+  ctx.font = '34px serif'; ctx.textAlign = 'center';
+  for (let i = 0; i < 4; i++) ctx.fillText('🐔', (i + 0.5) * W / 4, 46);
+
+  if (playing) {
+    elapsed += dt;
+    if (keys['ArrowLeft']) basketX -= 480 * dt;
+    if (keys['ArrowRight']) basketX += 480 * dt;
+    basketX = Math.max(BASKET_W/2, Math.min(W - BASKET_W/2, basketX));
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(0.35, rand(0.7, 1.1) - elapsed * 0.006); }
+  }
+  for (let i = eggs.length - 1; i >= 0; i--) {
+    const e = eggs[i];
+    e.y += e.vy * dt; e.rot += e.vr * dt;
+    const bY = H - 70;
+    if (playing && e.y > bY - 12 && e.y < bY + 20 && Math.abs(e.x - basketX) < BASKET_W/2 + 6) {
+      if (e.kind === 'bad') { loseLife(); splashes.push({ x: e.x, y: bY, c: '#374151', t: 0 }); }
+      else { score += e.kind === 'gold' ? 5 : 1; updHud(); splashes.push({ x: e.x, y: bY, c: e.kind === 'gold' ? '#fde047' : '#fffbeb', t: 0 }); }
+      eggs.splice(i, 1); continue;
+    }
+    if (e.y > H + 20) {
+      eggs.splice(i, 1);
+      if (playing && e.kind !== 'bad') loseLife();
+      continue;
+    }
+    drawEgg(e);
+  }
+  for (let i = splashes.length - 1; i >= 0; i--) {
+    const s = splashes[i]; s.t += dt;
+    if (s.t > 0.35) { splashes.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - s.t / 0.35;
+    ctx.fillStyle = s.c;
+    for (let k = 0; k < 7; k++) { const a = k * 0.9; ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * 26 * s.t * 3, s.y - Math.abs(Math.sin(a)) * 30 * s.t * 3 + 10, 4, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  drawBasket(basketX ?? W / 2);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
