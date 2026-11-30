@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>عامل التوصيل | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#264653; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(18,36,45,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#264653; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="time">٩٠</span></div>
+<div id="overlay">
+  <h1>عامل التوصيل</h1>
+  <p id="howto">سوق الموتوسيكل بصباعك! روح للمطعم 🍔 خد الأوردر، وبعدين وصّله للبيت 🏠 بسرعة. كل توصيلة بفلوس، واللي بعيد بفلوس أكتر. عندك ٩٠ ثانية!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let bike, restaurant, house, carrying, score, timeLeft, playing = false, target = null, tick = null, best = +(localStorage.getItem('tawseel_best')||0);
+function rndSpot(margin){
+  return { x: margin + Math.random()*(W - margin*2), y: H*0.15 + Math.random()*(H*0.75) };
+}
+function reset(){
+  bike = { x: W/2, y: H*0.6 };
+  restaurant = rndSpot(50);
+  house = null; carrying = false;
+  score = 0; timeLeft = 90;
+  scoreEl.textContent = '0'; timeEl.textContent = '٩٠';
+}
+c.addEventListener('pointerdown', e => { target = { x: e.clientX, y: e.clientY }; });
+c.addEventListener('pointermove', e => { if (target){ target.x = e.clientX; target.y = e.clientY; } });
+addEventListener('pointerup', () => { target = null; });
+function step(){
+  if (!playing) return;
+  if (target){
+    const dx = target.x - bike.x, dy = target.y - bike.y, d = Math.hypot(dx, dy);
+    if (d > 6){ const sp = 5.2; bike.x += dx/d*Math.min(sp, d); bike.y += dy/d*Math.min(sp, d); }
+  }
+  bike.x = Math.max(24, Math.min(W - 24, bike.x));
+  bike.y = Math.max(H*0.1, Math.min(H - 30, bike.y));
+  if (!carrying && restaurant && Math.hypot(bike.x - restaurant.x, bike.y - restaurant.y) < 42){
+    carrying = true; house = rndSpot(50);
+  }
+  if (carrying && house && Math.hypot(bike.x - house.x, bike.y - house.y) < 42){
+    const d0 = Math.hypot(house.x - restaurant.x, house.y - restaurant.y);
+    const gain = 5 + Math.round(d0 / 60);
+    score += gain; scoreEl.textContent = score;
+    carrying = false; house = null; restaurant = rndSpot(50);
+  }
+}
+function draw(){
+  x.fillStyle = '#264653'; x.fillRect(0,0,W,H);
+  x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 26;
+  for (let i = 1; i < 4; i++){ x.beginPath(); x.moveTo(0, H*i/4); x.lineTo(W, H*i/4); x.stroke(); x.beginPath(); x.moveTo(W*i/4, 0); x.lineTo(W*i/4, H); x.stroke(); }
+  if (restaurant){
+    x.font = '38px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    if (!carrying){
+      x.strokeStyle = '#ffd75e'; x.lineWidth = 3; x.setLineDash([6,6]);
+      x.beginPath(); x.arc(restaurant.x, restaurant.y, 36 + Math.sin(Date.now()/200)*5, 0, 7); x.stroke(); x.setLineDash([]);
+    }
+    x.fillText('🍔', restaurant.x, restaurant.y);
+  }
+  if (carrying && house){
+    x.strokeStyle = '#2a9d8f'; x.lineWidth = 3; x.setLineDash([6,6]);
+    x.beginPath(); x.arc(house.x, house.y, 36 + Math.sin(Date.now()/200)*5, 0, 7); x.stroke(); x.setLineDash([]);
+    x.font = '38px serif'; x.fillText('🏠', house.x, house.y);
+  }
+  x.font = '34px serif'; x.fillText('🛵', bike.x, bike.y);
+  if (carrying){ x.font = '20px serif'; x.fillText('🍔', bike.x, bike.y - 30); }
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function startGame(){
+  reset(); playing = true; overlay.classList.add('hidden');
+  clearInterval(tick);
+  tick = setInterval(() => {
+    timeLeft--; timeEl.textContent = String(timeLeft);
+    if (timeLeft <= 0){
+      clearInterval(tick); playing = false;
+      if (score > best){ best = score; localStorage.setItem('tawseel_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' جنيه 🏆'; }
+      else msg.textContent = 'جمعت ' + score + ' جنيه (أحسن نتيجة: ' + best + ')';
+      startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+    }
+  }, 1000);
+}
+startBtn.addEventListener('click', startGame);
+if (location.search.includes('play=1')) startGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

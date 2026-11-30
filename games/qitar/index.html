@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>قطار السكة | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#22333b; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(15,25,30,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#22333b; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="ok">وصلوا: 0/10</span><span id="lives" style="color:#ff6b81">♥♥♥</span></div>
+<div id="overlay">
+  <h1>قطار السكة</h1>
+  <p id="howto">القطارات جاية من الشمال وكل قطار له محطة بلونه على اليمين! دوس على المفاتيح (المعينات) عشان تحوّل مسار القطر للمحطة الصح. أوصل ١٠ قطارات وتكسب. ٣ غلطات وتخسر!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const okEl = document.getElementById('ok'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+const COLORS = ['#e63946','#ffd75e','#2a9d8f'];
+let trains, switches, delivered, lives, playing = false, spawnT = 0, best = +(localStorage.getItem('qitar_best')||0);
+function trackY(t){ return H*0.28 + t*H*0.22; }
+function reset(){
+  trains = []; delivered = 0; lives = 3; spawnT = 0;
+  switches = [0,1,2].map(t => ({ track: t, target: t }));
+  okEl.textContent = 'وصلوا: 0/10'; livesEl.textContent = '♥♥♥';
+}
+function spawnTrain(){
+  const track = Math.floor(Math.random()*3);
+  trains.push({ x: -60, track, color: Math.floor(Math.random()*3), y: trackY(track), speed: Math.min(1.6 + delivered*0.12, 3.2) });
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  for (const sw of switches){
+    const sx = W*0.5, sy = trackY(sw.track);
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) < 40){
+      sw.target = (sw.target + 1) % 3;
+      return;
+    }
+  }
+});
+function step(){
+  if (!playing) return;
+  spawnT++;
+  if (spawnT > Math.max(130 - delivered*6, 60) && trains.length < 3){ spawnTrain(); spawnT = 0; }
+  for (let i = trains.length - 1; i >= 0; i--){
+    const t = trains[i];
+    t.x += t.speed;
+    const sw = switches[t.track];
+    const targetY = trackY(sw.target);
+    if (t.x > W*0.5 && t.y !== targetY){
+      const d = targetY - t.y;
+      t.y += Math.sign(d) * Math.min(Math.abs(d), (t.x - W*0.5) * 0.08 + 0.6);
+    }
+    if (t.x > W + 40){
+      const arrivedTrack = Math.round((t.y - H*0.28) / (H*0.22));
+      if (arrivedTrack === t.color){
+        delivered++; okEl.textContent = 'وصلوا: ' + delivered + '/10';
+        if (delivered >= 10){
+          playing = false;
+          if (!best || true){ best++; localStorage.setItem('qitar_best', best); }
+          msg.textContent = 'وصّلت العشر قطارات كلهم! 🏆 (كسبت '+best+' مرة)';
+          startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+        }
+      } else {
+        lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+        if (lives <= 0){
+          playing = false;
+          msg.textContent = 'وصّلت ' + delivered + ' بس. حاول تاني! 💔';
+          startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+        }
+      }
+      trains.splice(i,1);
+    }
+  }
+}
+function draw(){
+  x.fillStyle = '#22333b'; x.fillRect(0,0,W,H);
+  for (let t = 0; t < 3; t++){
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 6; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(0, trackY(t)); x.lineTo(W*0.5, trackY(t)); x.stroke();
+    const sw = switches[t];
+    x.beginPath(); x.moveTo(W*0.5, trackY(t)); x.lineTo(W, trackY(sw.target)); x.stroke();
+    x.fillStyle = COLORS[t];
+    x.beginPath(); x.roundRect(W - 34, trackY(t) - 30, 34, 60, 6); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.35)';
+    x.fillRect(W - 34, trackY(t) - 4, 34, 8);
+  }
+  for (const sw of switches){
+    const sx = W*0.5, sy = trackY(sw.track);
+    x.save(); x.translate(sx, sy); x.rotate(Math.PI/4);
+    x.fillStyle = '#ffd75e'; x.fillRect(-16, -16, 32, 32);
+    x.strokeStyle = '#22333b'; x.lineWidth = 3; x.strokeRect(-16, -16, 32, 32);
+    x.restore();
+    x.fillStyle = COLORS[sw.target];
+    x.beginPath(); x.arc(sx, sy, 7, 0, 7); x.fill();
+  }
+  for (const t of trains){
+    x.save(); x.translate(t.x, t.y);
+    x.fillStyle = COLORS[t.color];
+    x.beginPath(); x.roundRect(-26, -16, 52, 32, 8); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.8)';
+    x.fillRect(8, -10, 12, 12);
+    x.fillStyle = '#222';
+    x.beginPath(); x.arc(-14, 18, 6, 0, 7); x.arc(14, 18, 6, 0, 7); x.fill();
+    x.restore();
+  }
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

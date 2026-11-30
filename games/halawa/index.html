@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حلوى بلدي | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#3d1d4e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(30,12,40,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#3d1d4e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="moves">حركات: 25</span></div>
+<div id="overlay">
+  <h1>حلوى بلدي</h1>
+  <p id="howto">بدّل بين حلوتين جنب بعض عشان تعمل صف أو عمود من ٣ حلويات زي بعض أو أكتر! كل لمة بنقط. عندك ٢٥ حركة — اجمع أكبر نتيجة!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), movesEl = document.getElementById('moves');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr, CELL, OX, OY;
+const N = 8, TYPES = ['🍬','🍭','🍫','🍩','🧁','🍪'];
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  CELL = Math.min(W*0.94, H*0.66)/N; OX = (W - CELL*N)/2; OY = H*0.14; }
+addEventListener('resize', resize); resize();
+let grid, score, moves, selected = null, playing = false, best = +(localStorage.getItem('halawa_best')||0);
+function rnd(){ return Math.floor(Math.random()*TYPES.length); }
+function reset(){
+  moves = 25; score = 0; scoreEl.textContent = '0'; movesEl.textContent = 'حركات: 25'; selected = null;
+  grid = [];
+  for (let r = 0; r < N; r++){ grid.push([]); for (let cc = 0; cc < N; cc++){ let v; do { v = rnd(); } while (wouldMatch(r, cc, v)); grid[r].push(v); } }
+}
+function wouldMatch(r, cc, v){
+  return (cc >= 2 && grid[r][cc-1] === v && grid[r][cc-2] === v) || (r >= 2 && grid[r-1] && grid[r-1][cc] === v && grid[r-2] && grid[r-2][cc] === v);
+}
+function findMatches(){
+  const mark = new Set();
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N-2; cc++)
+    if (grid[r][cc] !== -1 && grid[r][cc] === grid[r][cc+1] && grid[r][cc] === grid[r][cc+2]){ mark.add(r+','+cc); mark.add(r+','+(cc+1)); mark.add(r+','+(cc+2)); }
+  for (let cc = 0; cc < N; cc++) for (let r = 0; r < N-2; r++)
+    if (grid[r][cc] !== -1 && grid[r][cc] === grid[r+1][cc] && grid[r][cc] === grid[r+2][cc]){ mark.add(r+','+cc); mark.add((r+1)+','+cc); mark.add((r+2)+','+cc); }
+  return mark;
+}
+function clearAndDrop(){
+  let total = 0, mark;
+  let guard = 0;
+  while ((mark = findMatches()).size && guard++ < 20){
+    total += mark.size * 10;
+    for (const k of mark){ const [r,cc] = k.split(',').map(Number); grid[r][cc] = -1; }
+    for (let cc = 0; cc < N; cc++){
+      const col = [];
+      for (let r = N-1; r >= 0; r--) if (grid[r][cc] !== -1) col.push(grid[r][cc]);
+      while (col.length < N) col.push(rnd());
+      for (let r = N-1; r >= 0; r--) grid[r][cc] = col[N-1-r];
+    }
+  }
+  return total;
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  const cc = Math.floor((e.clientX - OX)/CELL), r = Math.floor((e.clientY - OY)/CELL);
+  if (r < 0 || r >= N || cc < 0 || cc >= N) return;
+  if (!selected){ selected = { r, c: cc }; return; }
+  const dr = Math.abs(selected.r - r), dc = Math.abs(selected.c - cc);
+  if (dr + dc === 1){
+    [grid[selected.r][selected.c], grid[r][cc]] = [grid[r][cc], grid[selected.r][selected.c]];
+    if (findMatches().size){
+      moves--; movesEl.textContent = 'حركات: ' + moves;
+      score += clearAndDrop(); scoreEl.textContent = score;
+      if (moves <= 0) gameOver();
+    } else {
+      [grid[selected.r][selected.c], grid[r][cc]] = [grid[r][cc], grid[selected.r][selected.c]];
+    }
+    selected = null;
+  } else selected = { r, c: cc };
+});
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('halawa_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+  else msg.textContent = 'نقطتك: ' + score + ' (أحسن نتيجة: ' + best + ')';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function draw(){
+  x.fillStyle = '#3d1d4e'; x.fillRect(0,0,W,H);
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++){
+    x.fillStyle = (r + cc) % 2 ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.12)';
+    x.fillRect(OX + cc*CELL, OY + r*CELL, CELL, CELL);
+    if (selected && selected.r === r && selected.c === cc){
+      x.strokeStyle = '#ffd75e'; x.lineWidth = 4; x.strokeRect(OX + cc*CELL + 2, OY + r*CELL + 2, CELL - 4, CELL - 4);
+    }
+    const v = grid[r][cc];
+    if (v >= 0){ x.font = Math.floor(CELL*0.62) + 'px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(TYPES[v], OX + cc*CELL + CELL/2, OY + r*CELL + CELL/2); }
+  }
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

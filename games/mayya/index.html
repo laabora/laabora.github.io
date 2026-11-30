@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صبّ المية | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#14213d; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,16,32,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#14213d; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; margin:4px; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="lvl">مستوى ١</span><span id="moves">حركات: 0</span></div>
+<div id="overlay">
+  <h1>صبّ المية</h1>
+  <p id="howto">صبّ المية الملونة بين القنينات لحد ما كل قنينة تبقى لون واحد! دوس على قنينة وبعدين على التانية عشان تصب. مينفعش تصب على لون مختلف.</p>
+  <div id="msg"></div>
+  <button id="b1">مستوى سهل</button>
+  <button id="b2">مستوى صعب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const lvlEl = document.getElementById('lvl'), movesEl = document.getElementById('moves');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+const COLORS = ['#e63946','#f4a261','#ffd75e','#2a9d8f','#457b9d','#9b5de5','#ef476f'];
+const CAP = 4;
+let bottles, selected = -1, moves, level = 1, playing = false, best = +(localStorage.getItem('mayya_best')||0);
+function makeLevel(colors){
+  const pool = [];
+  colors.forEach(i => { for (let k = 0; k < CAP; k++) pool.push(i); });
+  for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [pool[i],pool[j]] = [pool[j],pool[i]]; }
+  bottles = [];
+  colors.forEach((_, i) => bottles.push(pool.slice(i*CAP, (i+1)*CAP)));
+  bottles.push([]); bottles.push([]);
+}
+function startGame(ncolors){
+  makeLevel([...Array(ncolors).keys()]);
+  selected = -1; moves = 0; movesEl.textContent = 'حركات: 0';
+  playing = true; overlay.classList.add('hidden');
+  lvlEl.textContent = ncolors === 4 ? 'مستوى سهل' : 'مستوى صعب';
+}
+function bottleRect(i){
+  const n = bottles.length, cols = Math.ceil(n/2), bw = Math.min(W*0.8/cols, 70), bh = bw*2.6;
+  const row = i < cols ? 0 : 1, col = i % cols;
+  const rowCount = row === 0 ? cols : n - cols;
+  const rowW = rowCount * bw * 1.25;
+  return { x: W/2 - rowW/2 + col*bw*1.25 + bw*0.6, y: H*0.3 + row*H*0.36, w: bw, h: bh };
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  for (let i = 0; i < bottles.length; i++){
+    const r = bottleRect(i);
+    if (Math.abs(e.clientX - r.x) < r.w && e.clientY > r.y - r.h - 20 && e.clientY < r.y + 20){
+      if (selected === -1){ if (bottles[i].length) selected = i; }
+      else if (selected === i) selected = -1;
+      else {
+        const from = bottles[selected], to = bottles[i];
+        const col = from[from.length-1];
+        if (to.length < CAP && (to.length === 0 || to[to.length-1] === col)){
+          let count = 0;
+          while (from.length && from[from.length-1] === col && to.length < CAP){ to.push(from.pop()); count++; }
+          moves++; movesEl.textContent = 'حركات: ' + moves;
+          selected = -1;
+          checkWin();
+        } else selected = bottles[i].length ? i : -1;
+      }
+      return;
+    }
+  }
+  selected = -1;
+});
+function checkWin(){
+  const won = bottles.every(b => b.length === 0 || (b.length === CAP && b.every(v => v === b[0])));
+  if (won){
+    playing = false;
+    if (!best || moves < best){ best = moves; localStorage.setItem('mayya_best', best); msg.textContent = 'رقم قياسي! خلصتها في ' + moves + ' حركة 🏆'; }
+    else msg.textContent = 'برافو! خلصتها في ' + moves + ' حركة 🎉';
+    overlay.classList.remove('hidden');
+  }
+}
+function draw(){
+  x.fillStyle = '#14213d'; x.fillRect(0,0,W,H);
+  for (let i = 0; i < bottles.length; i++){
+    const r = bottleRect(i);
+    const sel = i === selected;
+    x.save();
+    x.translate(r.x, r.y - (sel ? 18 : 0));
+    x.strokeStyle = sel ? '#ffd75e' : 'rgba(255,255,255,.7)'; x.lineWidth = sel ? 4 : 2.5;
+    x.beginPath();
+    x.moveTo(-r.w/2, -r.h); x.lineTo(-r.w/2, -8); x.quadraticCurveTo(-r.w/2, 0, 0, 0);
+    x.quadraticCurveTo(r.w/2, 0, r.w/2, -8); x.lineTo(r.w/2, -r.h);
+    x.stroke();
+    const b = bottles[i];
+    for (let k = 0; k < b.length; k++){
+      const lh = (r.h - 10)/CAP;
+      x.fillStyle = COLORS[b[k]];
+      const y0 = -8 - k*lh - lh;
+      x.beginPath();
+      x.roundRect(-r.w/2 + 4, y0, r.w - 8, lh + 1, k === 0 ? [0,0,10,10] : 2);
+      x.fill();
+    }
+    x.restore();
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+b1.addEventListener('click', () => startGame(4));
+b2.addEventListener('click', () => startGame(6));
+if (location.search.includes('play=1')) startGame(4);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
