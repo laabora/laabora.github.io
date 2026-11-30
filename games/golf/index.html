@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ميني جولف | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#3d8b4f; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .score { font-size:24px; font-weight:700; }
+  .best { font-size:14px; opacity:.9; }
+  .overlay { position:fixed; inset:0; background:rgba(20,60,35,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#27ae60,#1e8449); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,132,73,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="level">حفرة ١</div><div class="best" id="strokes">ضربات: 0</div></div>
+  <div class="best">اسحب من الكورة ورمي ⛳</div>
+</div>
+<div class="overlay" id="start">
+  <h1>⛳ ميني جولف</h1>
+  <p>اسحب من الكورة في الاتجاه المعاكس للّي عايز ترمي فيه، وسيب. كل ما تسحب أكتر، الضربة تبقى أقوى. وصّل الكورة للحفرة في أقل ضربات!</p>
+  <button class="btn" id="startBtn">ابدأ اللعب</button>
+</div>
+<div class="overlay hidden" id="won">
+  <h1>في الحفرة! 🎉</h1>
+  <div class="final" id="finalStrokes"></div>
+  <button class="btn" id="nextBtn">الحفرة اللي بعدها</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const AR = '١٢٣٤٥٦٧٨٩';
+let ball, hole, walls, strokes, level = 0, playing = false, drag = null;
+let totalBest = +(localStorage.getItem('golf-best') || 0), totalStrokes = 0;
+
+function makeLevel(n) {
+  const rng = (a, b) => a + Math.random() * (b - a);
+  hole = { x: rng(W * 0.2, W * 0.8), y: rng(H * 0.15, H * 0.35), r: 16 };
+  ball = { x: rng(W * 0.3, W * 0.7), y: rng(H * 0.7, H * 0.85), vx: 0, vy: 0, r: 10 };
+  walls = [];
+  const nw = Math.min(2 + n, 6);
+  for (let i = 0; i < nw; i++) {
+    const w = rng(60, 160), h = 18;
+    walls.push({ x: rng(40, W - 40 - w), y: rng(H * 0.3, H * 0.75), w, h });
+  }
+  strokes = 0;
+}
+function startLevel() {
+  level++;
+  makeLevel(level);
+  playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('won').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('level').textContent = 'حفرة ' + (AR[level - 1] || level);
+  updHud();
+}
+function updHud() { document.getElementById('strokes').textContent = 'ضربات: ' + strokes; }
+function winLevel() {
+  playing = false;
+  totalStrokes += strokes;
+  document.getElementById('finalStrokes').textContent = 'خلصتها في ' + strokes + (strokes === 1 ? ' ضربة!' : ' ضربات!');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('won').classList.remove('hidden');
+  if (!totalBest || totalStrokes < totalBest) { /* track across levels loosely */ }
+}
+document.getElementById('startBtn').onclick = startLevel;
+document.getElementById('nextBtn').onclick = startLevel;
+function pt(e) { const t = e.touches ? e.touches[0] : e; return { x: t.clientX, y: t.clientY }; }
+canvas.addEventListener('touchstart', e => { e.preventDefault(); if (playing && !moving()) drag = pt(e); }, { passive: false });
+canvas.addEventListener('touchmove', e => { if (drag) { e.preventDefault(); drag.cur = pt(e); } }, { passive: false });
+canvas.addEventListener('touchend', shoot);
+canvas.addEventListener('mousedown', e => { if (playing && !moving()) drag = pt(e); });
+canvas.addEventListener('mousemove', e => { if (drag) drag.cur = pt(e); });
+canvas.addEventListener('mouseup', shoot);
+function moving() { return Math.hypot(ball.vx, ball.vy) > 12; }
+function shoot() {
+  if (!drag || !drag.cur || !playing) { drag = null; return; }
+  let dx = drag.x - drag.cur.x, dy = drag.y - drag.cur.y;
+  const len = Math.min(Math.hypot(dx, dy), 200);
+  if (len > 12) {
+    const n = Math.hypot(dx, dy);
+    ball.vx = dx / n * len * 5.2; ball.vy = dy / n * len * 5.2;
+    strokes++; updHud();
+  }
+  drag = null;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.fillStyle = '#3d8b4f'; ctx.fillRect(0, 0, W, H);
+  // grass stripes
+  for (let i = 0; i < 10; i++) { ctx.fillStyle = i % 2 ? '#419352' : '#3d8b4f'; ctx.fillRect(0, i * H / 10, W, H / 10); }
+  // sand border
+  ctx.strokeStyle = '#d9c07a'; ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, W - 14, H - 14);
+  // hole
+  ctx.fillStyle = '#14301d';
+  ctx.beginPath(); ctx.arc(hole.x, hole.y, hole.r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(hole.x, hole.y); ctx.lineTo(hole.x, hole.y - 46); ctx.stroke();
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath(); ctx.moveTo(hole.x, hole.y - 46); ctx.lineTo(hole.x - 22, hole.y - 38); ctx.lineTo(hole.x, hole.y - 30); ctx.fill();
+  // walls
+  for (const w of walls) {
+    ctx.fillStyle = '#8d5a2b';
+    ctx.beginPath(); ctx.roundRect(w.x, w.y, w.w, w.h, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fillRect(w.x, w.y, w.w, 4);
+  }
+  if (playing) {
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    const fr = Math.pow(0.35, dt);
+    ball.vx *= fr; ball.vy *= fr;
+    if (Math.hypot(ball.vx, ball.vy) < 12) { ball.vx = 0; ball.vy = 0; }
+    // border bounce
+    if (ball.x < 20 + ball.r) { ball.x = 20 + ball.r; ball.vx = Math.abs(ball.vx) * 0.7; }
+    if (ball.x > W - 20 - ball.r) { ball.x = W - 20 - ball.r; ball.vx = -Math.abs(ball.vx) * 0.7; }
+    if (ball.y < 20 + ball.r) { ball.y = 20 + ball.r; ball.vy = Math.abs(ball.vy) * 0.7; }
+    if (ball.y > H - 20 - ball.r) { ball.y = H - 20 - ball.r; ball.vy = -Math.abs(ball.vy) * 0.7; }
+    // wall bounce
+    for (const w of walls) {
+      const nx = Math.max(w.x, Math.min(ball.x, w.x + w.w)), ny = Math.max(w.y, Math.min(ball.y, w.y + w.h));
+      const dx = ball.x - nx, dy = ball.y - ny, d = Math.hypot(dx, dy);
+      if (d < ball.r) {
+        if (Math.abs(dx) > Math.abs(dy)) ball.vx = (dx > 0 ? 1 : -1) * Math.abs(ball.vx) * 0.7;
+        else ball.vy = (dy > 0 ? 1 : -1) * Math.abs(ball.vy) * 0.7;
+        ball.x += dx / (d || 1) * (ball.r - d); ball.y += dy / (d || 1) * (ball.r - d);
+      }
+    }
+    // hole
+    if (Math.hypot(ball.x - hole.x, ball.y - hole.y) < hole.r) return winLevel(), requestAnimationFrame(loop);
+  }
+  // aim line
+  if (drag && drag.cur) {
+    let dx = drag.x - drag.cur.x, dy = drag.y - drag.cur.y;
+    const n = Math.hypot(dx, dy) || 1, len = Math.min(n, 200);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(ball.x, ball.y); ctx.lineTo(ball.x + dx / n * len, ball.y + dy / n * len); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // ball
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.15)';
+  ctx.beginPath(); ctx.arc(ball.x + 3, ball.y + 3, ball.r * 0.6, 0, 7); ctx.fill();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startLevel();
+</script>
+</body>
+</html>

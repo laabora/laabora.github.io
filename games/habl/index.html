@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>القفز بالحبل | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#f7d794; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#5c4a1e; pointer-events:none; z-index:5; }
+  .score { font-size:34px; font-weight:700; }
+  .best { font-size:14px; opacity:.85; }
+  .overlay { position:fixed; inset:0; background:rgba(110,80,20,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#e67e22,#d35400); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(211,84,0,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">👆 دوس لما الحبل يوصل للأرض</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🤸 القفز بالحبل</h1>
+  <p>الحبل بيلف حواليك! دوس على الشاشة (أو مسطرة المسافة) في اللحظة اللي الحبل يوصل فيها للأرض عشان تقفز. كل قفزة صح = نقطة، والحبل بيصرّع كل شوية!</p>
+  <button class="btn" id="startBtn">ابدأ القفز</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>اتعثرت!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, GROUND, CX;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  GROUND = H * 0.78; CX = W / 2;
+}
+window.addEventListener('resize', resize); resize();
+
+let angle, speed, jumpY, jumpV, jumping, score, best = +(localStorage.getItem('habl-best') || 0);
+let playing = false;
+const KID_H = 110, ROPE_R = 130;
+
+function startGame() {
+  angle = -Math.PI / 2; speed = 1.6; jumpY = 0; jumpV = 0; jumping = false; score = 0; playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('habl-best', best); }
+  document.getElementById('finalScore').textContent = 'قفزت ' + score + ' قفزة';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+function jump() {
+  if (!playing) return;
+  if (!jumping && jumpY === 0) { jumping = true; jumpV = -640; }
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+canvas.addEventListener('touchstart', e => { e.preventDefault(); jump(); }, { passive: false });
+canvas.addEventListener('mousedown', jump);
+window.addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); if (!playing) startGame(); else jump(); } });
+
+let last = performance.now(), passed = false;
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // sky + playground
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#aee1f9'); bg.addColorStop(0.6, '#f7d794'); bg.addColorStop(1, '#f7d794');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#e8b04b'; ctx.fillRect(0, GROUND + 40, W, H - GROUND - 40);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(W * 0.85, H * 0.12, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  for (let i = 0; i < 3; i++) { const x = (i * 300 + now / 100) % (W + 200) - 100; ctx.beginPath(); ctx.ellipse(x, 80 + i * 50, 40, 15, 0, 0, 7); ctx.fill(); }
+
+  if (playing) {
+    speed = 1.6 + Math.min(score * 0.05, 2.4);
+    angle += speed * dt * Math.PI;
+    // rope passes under kid when angle near PI/2 (bottom)
+    const norm = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const atBottom = Math.abs(norm - Math.PI / 2) < 0.22;
+    if (atBottom && !passed) {
+      // rope under feet: kid must be in the air
+      if (jumpY > -40) return endGame(), requestAnimationFrame(loop);
+      passed = true; score++; updHud();
+    }
+    if (!atBottom) passed = false;
+    // jump physics
+    if (jumping) {
+      jumpV += 2100 * dt; jumpY += jumpV * dt;
+      if (jumpY >= 0) { jumpY = 0; jumping = false; jumpV = 0; }
+    }
+  }
+  // rope: big arc around the kid
+  const ry = GROUND - KID_H / 2 + jumpY * 0; // center stays at kid torso baseline
+  ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = 5;
+  ctx.beginPath();
+  const a = angle;
+  // rope as ellipse arc rotating: draw line from left handle to right handle through rotation
+  const x1 = CX - Math.cos(a) * ROPE_R, y1 = ry + Math.sin(a) * ROPE_R * 0.9;
+  const x2 = CX + Math.cos(a) * ROPE_R, y2 = ry + Math.sin(a) * ROPE_R * 0.9;
+  // draw rope as quadratic through rotating midpoint
+  const mx = CX, my = ry + Math.sin(a) * ROPE_R * 1.4;
+  ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke();
+  // kid
+  const ky = GROUND + jumpY;
+  ctx.font = '70px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(jumping ? '🤸' : '🧍', CX, ky + 6);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>

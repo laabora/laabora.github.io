@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>انقذ الفضائي | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#0b1026; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; text-shadow:0 1px 4px rgba(0,0,0,.6); }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.9; }
+  .overlay { position:fixed; inset:0; background:rgba(8,12,30,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#8e44ad,#5b2c6f); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(142,68,173,.5); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">حرّك السفينة والمس الفضائي 🧑‍🚀<br>بعيد عن النيازك ☄️</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🚀 انقذ الفضائي</h1>
+  <p>فضائيين تايهين في الفضاء! قود السفينة بالسحب أو الأسهم، المس كل فضائي عشان تنقذه (+١٠)، وابعد عن النيازك. معاك ٣ فرص.</p>
+  <button class="btn" id="startBtn">ابدأ الإنقاذ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>السفينة اتدمرت!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+let ship, astronauts, rocks, stars, score, lives, best = +(localStorage.getItem('fadai-best') || 0);
+let playing = false, astT, rockT, t0;
+
+function startGame() {
+  ship = { x: W / 2, y: H - 120, tx: W / 2, ty: H - 120 };
+  astronauts = []; rocks = []; score = 0; lives = 3; playing = true;
+  astT = 0.5; rockT = 1.5; t0 = performance.now();
+  stars = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.4, v: 20 + Math.random() * 40 }));
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('fadai-best', best); }
+  document.getElementById('finalScore').textContent = 'أنقذت ' + (score / 10) + ' فضائي (' + score + ' نقطة)';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+function setTarget(x, y) { if (playing) { ship.tx = x; ship.ty = y; } }
+canvas.addEventListener('touchmove', e => { e.preventDefault(); const t = e.touches[0]; setTarget(t.clientX, t.clientY); }, { passive: false });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; setTarget(t.clientX, t.clientY); }, { passive: false });
+canvas.addEventListener('mousemove', e => setTarget(e.clientX, e.clientY));
+window.addEventListener('keydown', e => {
+  if (!playing) { if (e.key === ' ' || e.key === 'Enter') startGame(); return; }
+  const s = 50;
+  if (e.key === 'ArrowUp') ship.ty -= s;
+  if (e.key === 'ArrowDown') ship.ty += s;
+  if (e.key === 'ArrowLeft') ship.tx += s;
+  if (e.key === 'ArrowRight') ship.tx -= s;
+  e.preventDefault();
+});
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.fillStyle = '#0b1026'; ctx.fillRect(0, 0, W, H);
+  if (!stars) stars = [];
+  for (const s of stars) {
+    s.y += s.v * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + s.r / 3) + ')';
+    ctx.fillRect(s.x, s.y, s.r, s.r * 3);
+  }
+  if (playing) {
+    ship.x += (ship.tx - ship.x) * Math.min(1, dt * 6);
+    ship.y += (ship.ty - ship.y) * Math.min(1, dt * 6);
+    ship.x = Math.max(24, Math.min(W - 24, ship.x));
+    ship.y = Math.max(40, Math.min(H - 40, ship.y));
+    astT -= dt;
+    if (astT <= 0) { astronauts.push({ x: Math.random() * W, y: -30, vy: 40 + Math.random() * 30, wob: Math.random() * 7 }); astT = Math.max(0.8, 2 - (now - t0) / 30000); }
+    rockT -= dt;
+    if (rockT <= 0) { rocks.push({ x: Math.random() * W, y: -40, vy: 90 + Math.random() * 60 + Math.min((now - t0) / 400, 120), r: 18 + Math.random() * 16, rot: 0 }); rockT = Math.max(0.7, 1.6 - (now - t0) / 40000); }
+    for (const a of astronauts) {
+      a.y += a.vy * dt; a.wob += dt * 2; a.x += Math.sin(a.wob) * 12 * dt;
+      if (Math.hypot(a.x - ship.x, a.y - ship.y) < 42) { a.dead = true; score += 10; updHud(); }
+    }
+    astronauts = astronauts.filter(a => a.y < H + 40 && !a.dead);
+    for (const r of rocks) {
+      r.y += r.vy * dt; r.rot += dt * 2;
+      if (Math.hypot(r.x - ship.x, r.y - ship.y) < r.r + 22) {
+        r.dead = true; lives--;
+        if (lives <= 0) { endGame(); }
+      }
+    }
+    rocks = rocks.filter(r => r.y < H + 60 && !r.dead);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const a of astronauts) { ctx.font = '34px serif'; ctx.fillText('🧑‍🚀', a.x, a.y); }
+  for (const r of rocks) {
+    ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
+    ctx.fillStyle = '#8a7f70';
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) { const an = i / 7 * Math.PI * 2; const rr = r.r * (0.8 + (i % 2) * 0.25); ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  if (ship) {
+    ctx.font = '44px serif';
+    ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(Math.PI); ctx.fillText('🚀', 0, 0); ctx.restore();
+  }
+  if (playing) { ctx.font = '20px serif'; ctx.textAlign = 'left'; ctx.fillText('❤️'.repeat(lives), 14, H - 24); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
