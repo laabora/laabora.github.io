@@ -28,21 +28,25 @@
 <body>
 <div id="status">دورك يا صاحبي</div>
 <div id="board"></div>
-<div id="scoreboard">إنت: <span id="w">0</span> · الكمبيوتر: <span id="l">0</span> · تعادل: <span id="d">0</span></div>
+<div id="scoreboard"><span id="wlabel">إنت</span>: <span id="w">0</span> · <span id="llabel">الكمبيوتر</span>: <span id="l">0</span> · تعادل: <span id="d">0</span></div>
 <button id="again">جولة جديدة</button>
+<button id="mode-btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);margin-top:10px;font-size:14px;padding:8px 20px;border-radius:12px;cursor:pointer;font-family:inherit;">تغيير طريقة اللعب</button>
 <div id="overlay">
   <h1>إكس-أو</h1>
-  <p>اللعبة الكلاسيكية ضد الكمبيوتر. إنت ❌ والكمبيوتر ⭕. وصّل تلاتة في صف واحد واكسب!</p>
-  <button id="start">ابدأ</button>
+  <p>وصّل تلاتة في صف واحد واكسب! اختار طريقة اللعب:</p>
+  <button id="start-cpu">ضد الكمبيوتر 🤖</button>
+  <button id="start-2p" style="margin-top:12px">لاعبين على نفس الموبايل 👥</button>
 </div>
 <script>
 const boardEl = document.getElementById('board'), statusEl = document.getElementById('status');
 const overlay = document.getElementById('overlay');
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-let cells, over, scores = { w: 0, l: 0, d: 0 };
+let cells, over, scores = { w: 0, l: 0, d: 0 }, mode = 'cpu', turn = 'X';
 function reset(){
-  cells = Array(9).fill(''); over = false;
-  statusEl.textContent = 'دورك يا صاحبي';
+  cells = Array(9).fill(''); over = false; turn = 'X';
+  statusEl.textContent = mode === 'cpu' ? 'دورك يا صاحبي' : 'دور ❌';
+  document.getElementById('wlabel').textContent = mode === 'cpu' ? 'إنت' : '❌';
+  document.getElementById('llabel').textContent = mode === 'cpu' ? 'الكمبيوتر' : '⭕';
   draw();
 }
 function draw(){
@@ -68,8 +72,13 @@ function winner(){
 }
 function play(i){
   if (over || cells[i]) return;
-  cells[i] = 'X';
-  if (!finish()){ statusEl.textContent = 'الكمبيوتر بيفكر...'; draw(); setTimeout(cpu, 400); return; }
+  cells[i] = turn;
+  if (!finish()){
+    if (mode === 'cpu'){ statusEl.textContent = 'الكمبيوتر بيفكر...'; draw(); setTimeout(cpu, 400); return; }
+    turn = turn === 'X' ? 'O' : 'X';
+    statusEl.textContent = turn === 'X' ? 'دور ❌' : 'دور ⭕';
+    draw(); return;
+  }
   draw();
 }
 function cpu(){
@@ -98,8 +107,8 @@ function finish(){
   const w = winner();
   if (!w) return false;
   over = true;
-  if (w[0] === 'X'){ scores.w++; statusEl.textContent = 'مبروووك! كسبت 🎉'; }
-  else if (w[0] === 'O'){ scores.l++; statusEl.textContent = 'الكمبيوتر كسب الجولة 😅'; }
+  if (w[0] === 'X'){ scores.w++; statusEl.textContent = mode === 'cpu' ? 'مبروووك! كسبت 🎉' : 'كسب ❌ 🎉'; }
+  else if (w[0] === 'O'){ scores.l++; statusEl.textContent = mode === 'cpu' ? 'الكمبيوتر كسب الجولة 😅' : 'كسب ⭕ 🎉'; }
   else { scores.d++; statusEl.textContent = 'تعادل 🤝'; }
   if (w[1]) setTimeout(() => {
     boardEl.querySelectorAll('.cell').forEach((el, i) => { if (w[1].includes(i)) el.classList.add('win'); });
@@ -107,9 +116,12 @@ function finish(){
   return true;
 }
 document.getElementById('again').addEventListener('click', reset);
-document.getElementById('start').addEventListener('click', () => overlay.classList.add('hidden'));
+function pickMode(m){ mode = m; overlay.classList.add('hidden'); scores = { w: 0, l: 0, d: 0 }; reset(); }
+document.getElementById('start-cpu').addEventListener('click', () => pickMode('cpu'));
+document.getElementById('start-2p').addEventListener('click', () => pickMode('2p'));
+document.getElementById('mode-btn').addEventListener('click', () => overlay.classList.remove('hidden'));
 reset();
-if (location.search.includes('play=1')) overlay.classList.add('hidden');
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); reset(); }
 </script>
 </body>
 </html>
