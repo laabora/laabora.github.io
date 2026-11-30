@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حارس المرمى | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#1d7a3a; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.9; }
+  .overlay { position:fixed; inset:0; background:rgba(10,50,25,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#2ecc71,#27ae60); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(46,204,113,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best" id="lives">🧤🧤🧤</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🧤 حارس المرمى</h1>
+  <p>انت الحارس! حرّك القفاز يمين وشمال (اسحب أو بالأسهم) عشان تصد الكور قبل ما تدخل الجون. عندك ٣ فرص، وكل كورة بتصدها بـ ١٠ نقاط. الكورة بتسرع كل شوية!</p>
+  <button class="btn" id="startBtn">ابدأ التصدي</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>جوووول!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, GOAL_Y;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  GOAL_Y = H * 0.82;
+}
+window.addEventListener('resize', resize); resize();
+
+let keeper, ball, score, lives, best = +(localStorage.getItem('hares-best') || 0);
+let playing = false, kickT, curve;
+
+function startGame() {
+  keeper = { x: W / 2, w: 90 };
+  ball = null; score = 0; lives = 3; kickT = 0.8; playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('hares-best', best); }
+  document.getElementById('finalScore').textContent = 'صديت ' + (score / 10) + ' كورة (' + score + ' نقطة)';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+  document.getElementById('lives').textContent = '🧤'.repeat(lives) + '💔'.repeat(3 - lives);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+function moveKeeper(x) { if (playing) keeper.x = Math.max(keeper.w / 2, Math.min(W - keeper.w / 2, x)); }
+canvas.addEventListener('touchmove', e => { e.preventDefault(); moveKeeper(e.touches[0].clientX); }, { passive: false });
+canvas.addEventListener('touchstart', e => { e.preventDefault(); moveKeeper(e.touches[0].clientX); }, { passive: false });
+canvas.addEventListener('mousemove', e => moveKeeper(e.clientX));
+window.addEventListener('keydown', e => {
+  if (!playing) { if (e.key === ' ' || e.key === 'Enter') startGame(); return; }
+  if (e.key === 'ArrowLeft') moveKeeper(keeper.x + 40);
+  if (e.key === 'ArrowRight') moveKeeper(keeper.x - 40);
+});
+
+function kickBall() {
+  const speed = 260 + Math.min(score * 2.2, 420);
+  ball = { x: W / 2 + (Math.random() - 0.5) * W * 0.4, y: H * 0.16, r: 15,
+    vx: (Math.random() - 0.5) * speed * 0.8, vy: speed * 0.62, spin: 0 };
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // pitch
+  ctx.fillStyle = '#1d7a3a'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#228a42' : '#1d7a3a'; ctx.fillRect(0, i * H / 8, W, H / 8); }
+  // goal
+  const gw = Math.min(W * 0.7, 420), gx = W / 2 - gw / 2;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.strokeRect(gx, GOAL_Y - 10, gw, H - GOAL_Y + 20);
+  ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1;
+  for (let x = gx; x <= gx + gw; x += 16) { ctx.beginPath(); ctx.moveTo(x, GOAL_Y - 10); ctx.lineTo(x, H); ctx.stroke(); }
+  // crowd dots
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, W, H * 0.1);
+
+  if (playing) {
+    if (!ball) { kickT -= dt; if (kickT <= 0) kickBall(); }
+    else {
+      ball.vy += 60 * dt;
+      ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.spin += dt * 8;
+      if (ball.x < ball.r || ball.x > W - ball.r) ball.vx *= -1;
+      // keeper save check
+      if (ball.vy > 0 && Math.abs(ball.y - GOAL_Y) < 18 && Math.abs(ball.x - keeper.x) < keeper.w / 2 + ball.r) {
+        score += 10; updHud(); ball = null; kickT = Math.max(0.35, 0.9 - score * 0.004);
+      } else if (ball.y > GOAL_Y + 30) {
+        lives--; updHud(); ball = null;
+        if (lives <= 0) { endGame(); } else kickT = 0.9;
+      }
+    }
+  }
+  // ball
+  if (ball) {
+    ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.spin);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, ball.r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(0, 0, ball.r * 0.4, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  // keeper
+  if (playing || !document.getElementById('start').classList.contains('hidden')) {
+    ctx.font = '52px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🧤', keeper ? keeper.x : W / 2, GOAL_Y + 4);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
