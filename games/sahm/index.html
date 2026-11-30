@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>رمي السهام | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#3a0ca3; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(24,4,70,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#3a0ca3; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="darts">🎯 ٧</span></div>
+<div id="overlay">
+  <h1>رمي السهام</h1>
+  <p id="howto">الهدف بيلف وبيكبر ويصغّر! دوس في أي حتة عشان ترمي السهم. النص الدهبي بـ ٥٠ نقطة وكل حلقة أقل. عندك ٧ سهام!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), dartsEl = document.getElementById('darts');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let score, darts, angle, radius, playing = false, flying = null, stuck = [], best = +(localStorage.getItem('sahm_best')||0), pulse = 0;
+function reset(){ score = 0; darts = 7; angle = 0; stuck = []; flying = null; scoreEl.textContent = '0'; dartsEl.textContent = '🎯 ٧'; }
+function targetR(){ return Math.min(W*0.32, H*0.2) * (1 + 0.15*Math.sin(pulse)); }
+c.addEventListener('pointerdown', e => {
+  if (!playing || flying || darts <= 0) return;
+  darts--; dartsEl.textContent = '🎯 ' + darts;
+  flying = { x: W/2, y: H*0.9, vy: -16, rot: angle };
+});
+function step(){
+  if (!playing) return;
+  angle += 0.02 + score*0.0003;
+  pulse += 0.05;
+  if (flying){
+    flying.y += flying.vy;
+    const tx = W/2, ty = H*0.38, R = targetR();
+    if (flying.y <= ty){
+      const d = Math.abs(flying.x - tx);
+      let pts = 0;
+      if (d < R*0.15) pts = 50;
+      else if (d < R*0.35) pts = 30;
+      else if (d < R*0.6) pts = 20;
+      else if (d < R) pts = 10;
+      stuck.push({ a: Math.atan2(0, flying.x - tx) - angle, d: Math.min(d, R*1.05), pts, t: 30 });
+      score += pts; scoreEl.textContent = score;
+      flying = null;
+      if (darts <= 0) setTimeout(gameOver, 600);
+    }
+  }
+  for (const s of stuck){ s.t--; if (s.t < 0) s.t = 0; }
+}
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('sahm_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+  else msg.textContent = 'نقطتك: ' + score + ' (أحسن نتيجة: ' + best + ')';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function draw(){
+  x.fillStyle = '#3a0ca3'; x.fillRect(0,0,W,H);
+  const tx = W/2, ty = H*0.38, R = targetR();
+  const rings = [[1,'#f72585'],[0.6,'#ffd75e'],[0.35,'#4cc9f0'],[0.15,'#ffea00']];
+  x.save(); x.translate(tx, ty); x.rotate(angle);
+  for (const [f, col] of rings){
+    x.fillStyle = col;
+    x.beginPath(); x.arc(0, 0, R*f, 0, 7); x.fill();
+    x.fillStyle = 'rgba(0,0,0,.15)';
+    x.beginPath(); x.moveTo(0,0); x.arc(0, 0, R*f, 0, Math.PI); x.fill();
+  }
+  x.restore();
+  for (const s of stuck){
+    x.save(); x.translate(tx, ty); x.rotate(angle + s.a);
+    x.fillStyle = '#fff'; x.fillRect(-3, -s.d - 18, 6, 18);
+    x.fillStyle = '#e63946'; x.fillRect(-6, -s.d - 22, 12, 8);
+    x.restore();
+  }
+  x.strokeStyle = '#fff'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(W/2, H*0.97); x.lineTo(W/2, H*0.9); x.stroke();
+  x.fillStyle = '#e63946';
+  x.beginPath(); x.moveTo(W/2, H*0.87); x.lineTo(W/2 - 10, H*0.93); x.lineTo(W/2 + 10, H*0.93); x.closePath(); x.fill();
+  if (flying){
+    x.save(); x.translate(flying.x, flying.y);
+    x.fillStyle = '#fff'; x.fillRect(-3, -14, 6, 18);
+    x.fillStyle = '#e63946'; x.fillRect(-6, -18, 12, 8);
+    x.restore();
+  }
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

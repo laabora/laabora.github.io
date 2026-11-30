@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صيد البط | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#168aad; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,60,80,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#168aad; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0</span><span id="time">٤٥</span></div>
+<div id="overlay">
+  <h1>صيد البط</h1>
+  <p id="howto">دوس على البطة عشان تصيدها بالخطاف! كل بطة عليها نقط، والبطات الصغيرة السريعة بنقط أكتر. بطة القش 🦆 الدهبية بـ ٢٥! عندك ٤٥ ثانية.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let ducks, score, timeLeft, playing = false, tick = null, caught = [], best = +(localStorage.getItem('batt_best')||0);
+function makeDuck(golden){
+  const small = Math.random() < 0.35;
+  const size = golden ? 0.8 : small ? 0.65 : 1;
+  const fromLeft = Math.random() < 0.5;
+  return {
+    x: fromLeft ? -40 : W + 40,
+    y: H*0.3 + Math.random()*H*0.5,
+    vx: (1 + Math.random()*1.6 + (small ? 1 : 0)) * (fromLeft ? 1 : -1),
+    pts: golden ? 25 : small ? 10 : 5,
+    size, golden, bob: Math.random()*7
+  };
+}
+function reset(){
+  ducks = [];
+  for (let i = 0; i < 6; i++) ducks.push(makeDuck(Math.random() < 0.12));
+  score = 0; timeLeft = 45; caught = [];
+  scoreEl.textContent = '0'; timeEl.textContent = '٤٥';
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  for (let i = ducks.length - 1; i >= 0; i--){
+    const d = ducks[i], r = 34 * d.size;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < r + 12){
+      score += d.pts; scoreEl.textContent = score;
+      caught.push({ x: d.x, y: d.y, pts: d.pts, t: 40 });
+      ducks.splice(i,1);
+      ducks.push(makeDuck(Math.random() < 0.12));
+      return;
+    }
+  }
+});
+function step(){
+  if (!playing) return;
+  for (const d of ducks){
+    d.x += d.vx; d.bob += 0.08;
+    if (d.x < -50) d.x = W + 40;
+    if (d.x > W + 50) d.x = -40;
+  }
+  for (let i = caught.length - 1; i >= 0; i--){ caught[i].t--; caught[i].y -= 1; if (caught[i].t <= 0) caught.splice(i,1); }
+}
+function draw(){
+  const g = x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, '#90e0ef'); g.addColorStop(0.35, '#48cae4'); g.addColorStop(1, '#168aad');
+  x.fillStyle = g; x.fillRect(0,0,W,H);
+  x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 3;
+  for (let i = 0; i < 4; i++){
+    x.beginPath();
+    for (let px = 0; px <= W; px += 10){
+      const py = H*0.28 + i*H*0.17 + Math.sin(px/40 + Date.now()/700 + i*2)*5;
+      px === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  x.font = '44px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const d of ducks){
+    const bounce = Math.sin(d.bob)*4;
+    x.save(); x.translate(d.x, d.y + bounce);
+    if (d.vx > 0) x.scale(-1, 1);
+    x.scale(d.size, d.size);
+    x.fillText(d.golden ? '🐥' : '🦆', 0, 0);
+    x.restore();
+    x.font = 'bold 13px Tahoma'; x.fillStyle = d.golden ? '#ffd75e' : '#fff';
+    x.fillText('+' + d.pts, d.x, d.y + bounce - 34*d.size);
+    x.font = '44px serif';
+  }
+  for (const cc of caught){
+    x.font = 'bold 20px Tahoma'; x.fillStyle = '#ffd75e';
+    x.globalAlpha = cc.t/40;
+    x.fillText('+' + cc.pts, cc.x, cc.y - 20);
+    x.globalAlpha = 1;
+  }
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function startGame(){
+  reset(); playing = true; overlay.classList.add('hidden');
+  clearInterval(tick);
+  tick = setInterval(() => {
+    timeLeft--; timeEl.textContent = String(timeLeft);
+    if (timeLeft <= 0){
+      clearInterval(tick); playing = false;
+      if (score > best){ best = score; localStorage.setItem('batt_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' 🏆'; }
+      else msg.textContent = 'نقطتك: ' + score + ' (أحسن نتيجة: ' + best + ')';
+      startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+    }
+  }, 1000);
+}
+startBtn.addEventListener('click', startGame);
+if (location.search.includes('play=1')) startGame();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>منجم الجواهر | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#4a3728; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(40,26,16,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#4a3728; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">0 💎</span><span id="picks">⛏️ ٢٠</span></div>
+<div id="overlay">
+  <h1>منجم الجواهر</h1>
+  <p id="howto">احفر في الطوب بمعولك ⛏️ ولاقي الجواهر المدفونة! كل طوبة بضربة أو ضربتين. الجواهر الكبيرة نادرة وغالية. عندك ٢٠ ضربة معول!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), picksEl = document.getElementById('picks');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr, COLS, ROWS, CELL, OX, OY;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0);
+  COLS = 7; ROWS = 9; CELL = Math.min(W*0.92/COLS, H*0.68/ROWS); OX = (W - COLS*CELL)/2; OY = H*0.14; }
+addEventListener('resize', resize); resize();
+const GEMS = [{e:'💎', pts:50, p:0.04},{e:'🔮', pts:30, p:0.08},{e:'🟡', pts:15, p:0.16},{e:'🪙', pts:5, p:0.25}];
+let grid, score, picks, playing = false, pops = [], best = +(localStorage.getItem('gawhara_best')||0);
+function reset(){
+  grid = [];
+  for (let r = 0; r < ROWS; r++){
+    grid.push([]);
+    for (let cc = 0; cc < COLS; cc++){
+      let gem = null;
+      const roll = Math.random(); let acc = 0;
+      for (const g of GEMS){ acc += g.p; if (roll < acc){ gem = g; break; } }
+      grid[r].push({ hp: Math.random() < 0.4 ? 2 : 1, gem });
+    }
+  }
+  score = 0; picks = 20; pops = [];
+  scoreEl.textContent = '0 💎'; picksEl.textContent = '⛏️ ٢٠';
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing || picks <= 0) return;
+  const cc = Math.floor((e.clientX - OX)/CELL), r = Math.floor((e.clientY - OY)/CELL);
+  if (r < 0 || r >= ROWS || cc < 0 || cc >= COLS) return;
+  const cell = grid[r][cc];
+  if (cell.hp <= 0) return;
+  picks--; picksEl.textContent = '⛏️ ' + picks;
+  cell.hp--;
+  if (cell.hp <= 0 && cell.gem){
+    score += cell.gem.pts; scoreEl.textContent = score + ' 💎';
+    pops.push({ x: OX + cc*CELL + CELL/2, y: OY + r*CELL, txt: cell.gem.e + ' +' + cell.gem.pts, t: 50 });
+  }
+  if (picks <= 0) setTimeout(gameOver, 700);
+});
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('gawhara_best', best); msg.textContent = 'رقم قياسي جديد! ' + score + ' 💎🏆'; }
+  else msg.textContent = 'جمعت ' + score + ' 💎 (أحسن نتيجة: ' + best + ')';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function draw(){
+  x.fillStyle = '#4a3728'; x.fillRect(0,0,W,H);
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++){
+    const cell = grid[r][cc];
+    const px = OX + cc*CELL, py = OY + r*CELL;
+    if (cell.hp > 0){
+      x.fillStyle = cell.hp === 2 ? '#6b4f36' : '#8d6e4f';
+      x.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+      x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2;
+      x.strokeRect(px + 2, py + 2, CELL - 4, CELL - 4);
+      if (cell.hp === 1){
+        x.strokeStyle = 'rgba(0,0,0,.4)';
+        x.beginPath(); x.moveTo(px + 8, py + 8); x.lineTo(px + CELL - 10, py + CELL - 12);
+        x.moveTo(px + CELL - 8, py + 10); x.lineTo(px + 10, py + CELL - 8); x.stroke();
+      }
+    } else {
+      x.fillStyle = '#33241a'; x.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
+      if (cell.gem){ x.font = Math.floor(CELL*0.5) + 'px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(cell.gem.e, px + CELL/2, py + CELL/2); }
+    }
+  }
+  for (const p of pops){
+    x.globalAlpha = p.t/50;
+    x.font = 'bold 18px Tahoma'; x.textAlign = 'center'; x.fillStyle = '#ffd75e';
+    x.fillText(p.txt, p.x, p.y - (50 - p.t));
+    x.globalAlpha = 1;
+  }
+  for (let i = pops.length - 1; i >= 0; i--){ pops[i].t--; if (pops[i].t <= 0) pops.splice(i,1); }
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

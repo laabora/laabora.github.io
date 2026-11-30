@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>فك الكود | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#22223b; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #palette { position:fixed; bottom:0; width:100%; display:flex; justify-content:center; gap:10px; padding:14px 8px; background:rgba(0,0,0,.35); z-index:5; }
+  .dot { width:42px; height:42px; border-radius:50%; border:3px solid rgba(255,255,255,.4); cursor:pointer; }
+  .dot:active { transform:scale(.88); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(16,16,32,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:340px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#22223b; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="palette"></div>
+<div id="overlay">
+  <h1>فك الكود</h1>
+  <p id="howto">الكمبيوتر مخبي كود من ٤ ألوان. خمّن الألوان بالترتيب! ⚫ = لون صح في مكانه الصح، ⚪ = اللون موجود بس في مكان غلط. عندك ٨ محاولات.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+const paletteEl = document.getElementById('palette');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+const COLORS = ['#e63946','#f4a261','#ffd75e','#2a9d8f','#457b9d','#9b5de5'];
+let code, guesses, current, playing = false, wins = +(localStorage.getItem('fakkak_wins')||0);
+COLORS.forEach((col, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot'; d.style.background = col;
+  d.addEventListener('pointerdown', () => { if (playing && current.length < 4){ current.push(i); } });
+  paletteEl.appendChild(d);
+});
+function reset(){
+  code = [0,0,0,0].map(() => Math.floor(Math.random()*COLORS.length));
+  guesses = []; current = [];
+}
+function grade(g){
+  let black = 0, white = 0;
+  const cc = [...code], gg = [...g];
+  for (let i = 0; i < 4; i++) if (gg[i] === cc[i]){ black++; gg[i] = cc[i] = -1 - i; }
+  for (let i = 0; i < 4; i++){ if (gg[i] < 0) continue; const j = cc.indexOf(gg[i]); if (j >= 0){ white++; cc[j] = -9 - j; } }
+  return { black, white };
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  if (e.clientY > H*0.09 && e.clientY < H*0.09 + H*0.085 && current.length){
+    if (e.clientX < W*0.72){
+      if (current.length === 4){
+        const g = [...current];
+        const r = grade(g);
+        guesses.push({ g, ...r });
+        current = [];
+        if (r.black === 4){
+          playing = false; wins++; localStorage.setItem('fakkak_wins', wins);
+          msg.textContent = 'فكيت الكود في ' + guesses.length + ' محاولة! 🏆 (' + wins + ' فوز)';
+          startBtn.textContent = 'العب تاني'; overlay.classList.remove('hidden');
+        } else if (guesses.length >= 8){
+          playing = false;
+          msg.textContent = 'خلصت المحاولات! الكود كان: ' + code.map(i => '⬤').join(' ') + ' (الألوان اللي تحت) 💔';
+          startBtn.textContent = 'حاول تاني'; overlay.classList.remove('hidden');
+        }
+      }
+    } else current.pop();
+  }
+});
+function rowY(r){ return H*0.18 + r*H*0.088; }
+function draw(){
+  x.fillStyle = '#22223b'; x.fillRect(0,0,W,H);
+  x.font = 'bold 18px Tahoma'; x.textAlign = 'center'; x.fillStyle = '#fff';
+  x.fillText('فك الكود 🔐', W/2, H*0.05);
+  x.fillStyle = '#111'; 
+  const sy = H*0.115;
+  for (let i = 0; i < 4; i++){
+    x.beginPath(); x.arc(W/2 + (i - 1.5)*46, sy, 16, 0, 7);
+    x.fillStyle = playing ? '#111' : COLORS[code[i]]; x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 2; x.stroke();
+  }
+  x.fillStyle = '#9a8c98'; x.font = '14px Tahoma';
+  x.fillText(playing ? 'الكود السري 🤫' : 'ده كان الكود', W/2, sy + 34);
+  const cy0 = H*0.18;
+  x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(0, cy0 - 6, W, 2);
+  for (let i = 0; i < 4; i++){
+    x.beginPath(); x.arc(W/2 + (i - 1.5)*46, cy0 + 30, 16, 0, 7);
+    x.fillStyle = current[i] !== undefined ? COLORS[current[i]] : 'rgba(255,255,255,.12)'; x.fill();
+  }
+  x.font = '14px Tahoma'; x.fillStyle = '#ffd75e'; x.textAlign = 'right';
+  x.fillText(current.length === 4 ? 'دوس هنا ✅' : 'اختار ألوان', W*0.7, cy0 + 36);
+  x.textAlign = 'left';
+  x.fillText(current.length ? 'امسح ⌫' : '', W*0.74, cy0 + 36);
+  guesses.forEach((g, r) => {
+    const yy = cy0 + 66 + r*Math.min(54, (H*0.55)/8);
+    for (let i = 0; i < 4; i++){
+      x.beginPath(); x.arc(W/2 + (i - 1.5)*46, yy, 14, 0, 7);
+      x.fillStyle = COLORS[g.g[i]]; x.fill();
+    }
+    x.textAlign = 'left'; x.font = '16px serif';
+    x.fillText('⚫'.repeat(g.black) + '⚪'.repeat(g.white), W*0.78, yy + 6);
+    x.textAlign = 'right';
+    x.fillStyle = '#9a8c98'; x.font = '13px Tahoma';
+    x.fillText('#' + (r+1), W*0.2, yy + 5);
+  });
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; reset(); });
+reset();
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

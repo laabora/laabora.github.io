@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>سباق الهجن | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#e9c46a; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#5a3a1a; z-index:5; display:flex; justify-content:space-between; font-size:16px; font-weight:700; }
+  #tap { position:fixed; bottom:0; width:100%; height:24%; z-index:4; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; color:#fff; background:linear-gradient(0deg, rgba(230,57,70,.5), transparent); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(120,80,20,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:40px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.92; max-width:320px; line-height:1.7; margin-bottom:18px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#e63946; color:#fff; border:0; border-radius:14px; padding:14px 34px; font-size:19px; font-weight:800; cursor:pointer; font-family:inherit; margin:6px; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="status">استعد...</span><span id="wins">انتصارات: 0</span></div>
+<div id="tap" class="hidden">دوس بسرعة! 🐪</div>
+<div id="overlay">
+  <h1>سباق الهجن</h1>
+  <p id="howto">دوس بأسرع ما تقدر عشان جملك يجري! سباق ضد ٣ جمال للكمبيوتر، أو ضد صاحبك (هو يدوس شمال الشاشة وانت يمينها). أول واحد يعدي خط النهاية يكسب!</p>
+  <div id="msg"></div>
+  <button id="b1">لاعب واحد</button>
+  <button id="b2">لاعبين</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const statusEl = document.getElementById('status'), winsEl = document.getElementById('wins');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), tapEl = document.getElementById('tap');
+const b1 = document.getElementById('b1'), b2 = document.getElementById('b2');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let mode = 1, camels, playing = false, wins = +(localStorage.getItem('hajin_wins')||0);
+winsEl.textContent = 'انتصارات: ' + wins;
+const NAMES1 = ['انت 🐪', 'عنتر', 'سكّة', 'فزعة'];
+function laneY(i){ return H*0.22 + i*H*0.16; }
+function startGame(m){
+  mode = m;
+  camels = [0,1,2,3].map(i => ({ x: 0, speed: 0, ai: m === 1 && i > 0, aiPower: 0.9 + Math.random()*0.35, bob: Math.random()*6 }));
+  overlay.classList.add('hidden');
+  statusEl.textContent = '٣... ٢... ١...';
+  tapEl.classList.remove('hidden');
+  setTimeout(() => { statusEl.textContent = 'يلااا! 🏁'; playing = true; }, 1000);
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing) return;
+  if (mode === 1){ camels[0].speed = Math.min(camels[0].speed + 1.1, 7); }
+  else {
+    if (e.clientX > W/2) camels[0].speed = Math.min(camels[0].speed + 1.1, 7);
+    else camels[1].speed = Math.min(camels[1].speed + 1.1, 7);
+  }
+});
+tapEl.addEventListener('pointerdown', e => e.preventDefault());
+function step(){
+  if (!playing) return;
+  camels.forEach((cm, i) => {
+    if (cm.ai && Math.random() < 0.14 * cm.aiPower) cm.speed = Math.min(cm.speed + 1.05, 6.4);
+    cm.speed *= 0.965;
+    cm.x += cm.speed;
+    cm.bob += 0.3 + cm.speed*0.06;
+  });
+  const fin = W - 80;
+  for (let i = 0; i < camels.length; i++){
+    if (camels[i].x >= fin){
+      playing = false; tapEl.classList.add('hidden');
+      const isMe = i === 0;
+      if (mode === 1){
+        if (isMe){ wins++; localStorage.setItem('hajin_wins', wins); winsEl.textContent = 'انتصارات: ' + wins; msg.textContent = 'كسبت السباق! 🏆🐪'; }
+        else msg.textContent = NAMES1[i] + ' كسب! حاول تاني 😅';
+      } else msg.textContent = (isMe ? 'اليمين كسب! 🏆' : 'الشمال كسب! 🏆');
+      b1.textContent = 'العب تاني';
+      overlay.classList.remove('hidden');
+      return;
+    }
+  }
+}
+function draw(){
+  x.fillStyle = '#e9c46a'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#dda15e'; x.fillRect(0, H*0.75, W, H*0.25);
+  x.fillStyle = '#bc6c25'; x.fillRect(W - 80, H*0.14, 10, H*0.62);
+  x.fillStyle = '#fff';
+  for (let k = 0; k < 6; k++) x.fillRect(W - 80, H*0.14 + k*H*0.105, 10, H*0.05);
+  camels.forEach((cm, i) => {
+    x.strokeStyle = 'rgba(120,80,20,.35)'; x.lineWidth = 3; x.setLineDash([10,10]);
+    x.beginPath(); x.moveTo(0, laneY(i) + 30); x.lineTo(W, laneY(i) + 30); x.stroke(); x.setLineDash([]);
+    const bounce = Math.sin(cm.bob) * Math.min(cm.speed, 5);
+    x.font = '44px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.save(); x.translate(50 + cm.x, laneY(i) + bounce); x.scale(-1, 1);
+    x.fillText('🐪', 0, 0);
+    x.restore();
+    x.font = 'bold 14px Tahoma'; x.fillStyle = '#5a3a1a'; x.textAlign = 'right';
+    const nm = mode === 1 ? NAMES1[i] : (i === 0 ? 'اليمين 🐪' : i === 1 ? 'الشمال 🐪' : '');
+    if (nm) x.fillText(nm, Math.max(90 + cm.x, 100), laneY(i) - 30);
+  });
+  x.textBaseline = 'alphabetic';
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+b1.addEventListener('click', () => startGame(1));
+b2.addEventListener('click', () => startGame(2));
+if (location.search.includes('play=1')) startGame(1);
+requestAnimationFrame(loop);
+</script>
+</head>
+</html>
