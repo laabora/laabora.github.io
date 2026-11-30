@@ -10,15 +10,20 @@
   * { margin:0; padding:0; box-sizing:border-box; }
   html, body { height:100%; overflow:hidden; background:#87c5e8; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
   canvas { display:block; width:100vw; height:100vh; }
-  .palette { position:fixed; bottom:10px; right:50%; transform:translateX(50%); display:flex; gap:6px; background:rgba(255,255,255,.9); border-radius:16px; padding:8px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.25); }
-  .palette button { width:44px; height:44px; border:2px solid transparent; border-radius:10px; font-size:22px; cursor:pointer; background:#f0ece2; }
+  .palette { position:fixed; top:8px; right:50%; transform:translateX(50%); display:flex; gap:5px; background:rgba(255,255,255,.9); border-radius:14px; padding:6px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:92vw; overflow-x:auto; }
+  .palette button { min-width:40px; height:40px; border:2px solid transparent; border-radius:9px; font-size:20px; cursor:pointer; background:#f0ece2; }
   .palette button.sel { border-color:#e67e22; background:#fff; }
-  .tools { position:fixed; top:10px; left:10px; display:flex; gap:8px; z-index:5; }
-  .tools button { background:rgba(255,255,255,.9); border:0; border-radius:999px; padding:8px 14px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2); }
-  .hint { position:fixed; top:10px; right:10px; background:rgba(255,255,255,.85); border-radius:999px; padding:8px 14px; font-size:13px; color:#5c4a1e; z-index:5; }
-  .overlay { position:fixed; inset:0; background:rgba(60,45,15,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .tools { position:fixed; top:58px; left:8px; display:flex; gap:6px; z-index:5; }
+  .tools button { background:rgba(255,255,255,.9); border:0; border-radius:999px; padding:7px 12px; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .hearts { position:fixed; top:58px; right:8px; background:rgba(255,255,255,.85); border-radius:999px; padding:7px 12px; font-size:15px; z-index:5; }
+  .pad { position:fixed; bottom:14px; z-index:5; display:flex; gap:10px; }
+  .pad.l { left:14px; }
+  .pad.r { right:14px; }
+  .pad button { width:62px; height:62px; border-radius:50%; border:0; font-size:26px; background:rgba(255,255,255,.85); box-shadow:0 4px 12px rgba(0,0,0,.25); cursor:pointer; }
+  .pad button:active { background:#ffd76a; }
+  .overlay { position:fixed; inset:0; background:rgba(60,45,15,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
   .overlay h1 { font-size:44px; font-weight:700; }
-  .overlay p { font-size:17px; opacity:.92; max-width:360px; line-height:1.7; }
+  .overlay p { font-size:17px; opacity:.92; max-width:380px; line-height:1.7; }
   .btn { background:linear-gradient(135deg,#27ae60,#1e8449); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,132,73,.4); }
   .btn:active { transform:scale(.96); }
   .hidden { display:none; }
@@ -26,16 +31,23 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hint hidden" id="hint">دوس عشان تبني 🧱 · اسحب بصباعين عشان تحرك الكاميرا</div>
+<div class="hearts hidden" id="hearts">❤️❤️❤️❤️❤️</div>
 <div class="tools hidden" id="tools">
   <button id="eraseBtn">🧽 مسح: لأ</button>
   <button id="clearBtn">🗑️ عالم جديد</button>
 </div>
 <div class="palette hidden" id="palette"></div>
+<div class="pad l hidden" id="padL"><button id="leftBtn">◀</button><button id="rightBtn">▶</button></div>
+<div class="pad r hidden" id="padR"><button id="jumpBtn">⬆</button></div>
 <div class="overlay" id="start">
   <h1>🧱 بنّاء البلوكات</h1>
-  <p>عالمك أنت! ابني بيوت وقلاع وأي حاجة تيجي في بالك بالبلوكات الملونة. اختار البلوك من تحت ودوس في أي حتة عشان تحطه. عالمك بيتحفظ على موبايلك لوحده.</p>
-  <button class="btn" id="startBtn">ابدأ البناء</button>
+  <p>عالمك أنت! امشي بالأسهم واقفز، ابني بالبلوكات الملونة (دوس على أي خانة)، وامسح بوضع المسح. بالليل بيظهر الزومبي، اضربه بلمسة قبل ما يلمسك! عالمك بيتحفظ على موبايلك لوحده.</p>
+  <button class="btn" id="startBtn">ابدأ اللعب</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>الزومبي مسكك! 🧟</h1>
+  <p>متتقلقش، عالمك محفوظ. ارجع تاني وابني حيطان تحميك قبل الليل!</p>
+  <button class="btn" id="againBtn">كمّل اللعب</button>
 </div>
 <script>
 const canvas = document.getElementById('c');
@@ -49,141 +61,307 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-const CELL = 28, COLS = 60, ROWS = 60;
+const CELL = 44, COLS = 70, ROWS = 60;
 const BLOCKS = [
-  { id: 1, e: '🟩', c: '#6abe30', name: 'عشب' },
-  { id: 2, e: '🟫', c: '#8d5a2b', name: 'طين' },
-  { id: 3, e: '⬜', c: '#b8b8c0', name: 'حجر' },
-  { id: 4, e: '🟨', c: '#e8c45a', name: 'رمل' },
-  { id: 5, e: '🟦', c: '#4aa3d8', name: 'مية' },
-  { id: 6, e: '🟧', c: '#d97b2e', name: 'طوب' },
-  { id: 7, e: '🪵', c: '#6d431f', name: 'خشب' },
-  { id: 8, e: '🌿', c: '#2e7d32', name: 'ورق شجر' },
-  { id: 9, e: '🧊', c: '#aee1f9', name: 'تلج' },
-  { id: 10, e: '🟥', c: '#c0392b', name: 'أحمر' },
+  { id: 1, e: '🟩', c: '#6abe30', name: 'عشب', solid: true },
+  { id: 2, e: '🟫', c: '#8d5a2b', name: 'طين', solid: true },
+  { id: 3, e: '⬜', c: '#b8b8c0', name: 'حجر', solid: true },
+  { id: 4, e: '🟨', c: '#e8c45a', name: 'رمل', solid: true },
+  { id: 5, e: '🟦', c: '#4aa3d8', name: 'مية', solid: false },
+  { id: 6, e: '🟧', c: '#d97b2e', name: 'طوب', solid: true },
+  { id: 7, e: '🪵', c: '#6d431f', name: 'خشب', solid: true },
+  { id: 8, e: '🌿', c: '#2e7d32', name: 'ورق شجر', solid: true },
+  { id: 9, e: '🧊', c: '#aee1f9', name: 'تلج', solid: true },
+  { id: 10, e: '🟥', c: '#c0392b', name: 'أحمر', solid: true },
 ];
-let world, cam = { x: 0, y: 0 }, sel = 1, erase = false;
-let playing = false;
+const solid = id => { const b = BLOCKS.find(b => b.id === id); return b ? b.solid : false; };
+let world, cam = { x: 0, y: 0 }, sel = 6, erase = false;
+let playing = false, hearts = 5, timeOfDay = 0.25; // 0..1, day starts
+let zombies = [], player, moveDir = 0, wantJump = false;
+const DAY_LEN = 75; // seconds per full cycle
 
 function newWorld() {
   world = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-  // ground
+  const lakeX = 14 + Math.floor(Math.random() * 10);       // lake zone
+  const forestX = 40 + Math.floor(Math.random() * 12);     // forest zone
   for (let x = 0; x < COLS; x++) {
-    const g = 40 + Math.floor(Math.sin(x / 6) * 2);
+    let g = 38 + Math.floor(Math.sin(x / 6) * 2);
+    if (x >= lakeX && x <= lakeX + 8) g = 42; // lake dip
     for (let y = g; y < ROWS; y++) world[y][x] = y === g ? 1 : (y < g + 4 ? 2 : 3);
+    if (x >= lakeX + 1 && x < lakeX + 8) { // water
+      world[g][x] = 5; world[g - 1][x] = 5;
+    }
+  }
+  // trees in forest zone
+  for (let x = forestX; x < forestX + 10; x += 3) {
+    let gy = 0;
+    for (let y = 0; y < ROWS; y++) if (world[y][x] === 1) { gy = y; break; }
+    if (!gy) continue;
+    const h = 3 + Math.floor(Math.random() * 2);
+    for (let i = 1; i <= h; i++) world[gy - i][x] = 7;
+    for (let dy = -2; dy <= 0; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const lx = x + dx, ly = gy - h + dy;
+      if (lx >= 0 && lx < COLS && ly >= 0 && !world[ly][lx]) world[ly][lx] = 8;
+    }
+  }
+  // a couple of lonely trees elsewhere
+  for (const x of [8, 30, 58]) {
+    let gy = 0;
+    for (let y = 0; y < ROWS; y++) if (world[y][x] === 1) { gy = y; break; }
+    if (!gy) continue;
+    for (let i = 1; i <= 3; i++) world[gy - i][x] = 7;
+    for (let dy = -2; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const lx = x + dx, ly = gy - 3 + dy;
+      if (lx >= 0 && lx < COLS && ly >= 0 && !world[ly][lx]) world[ly][lx] = 8;
+    }
   }
   save();
 }
-function save() { try { localStorage.setItem('banna-world', JSON.stringify(world)); } catch (e) {} }
+function save() { try { localStorage.setItem('banna-world-v2', JSON.stringify(world)); } catch (e) {} }
 function load() {
   try {
-    const w = JSON.parse(localStorage.getItem('banna-world'));
+    const w = JSON.parse(localStorage.getItem('banna-world-v2'));
     if (w && w.length === ROWS && w[0].length === COLS) return w;
   } catch (e) {}
   return null;
+}
+function groundAt(gx) {
+  for (let y = 0; y < ROWS; y++) if (solid(world[y][gx])) return y;
+  return ROWS - 1;
 }
 
 const palette = document.getElementById('palette');
 for (const b of BLOCKS) {
   const btn = document.createElement('button');
-  btn.textContent = b.e;
-  btn.title = b.name;
+  btn.textContent = b.e; btn.title = b.name; btn.dataset.id = b.id;
   btn.onclick = () => { sel = b.id; erase = false; updPalette(); updErase(); };
-  btn.dataset.id = b.id;
   palette.appendChild(btn);
 }
-function updPalette() {
-  for (const btn of palette.children) btn.classList.toggle('sel', +btn.dataset.id === sel && !erase);
-}
+function updPalette() { for (const btn of palette.children) btn.classList.toggle('sel', +btn.dataset.id === sel && !erase); }
 const eraseBtn = document.getElementById('eraseBtn');
 function updErase() { eraseBtn.textContent = erase ? '🧽 مسح: أيوه' : '🧽 مسح: لأ'; eraseBtn.style.background = erase ? '#ffd76a' : 'rgba(255,255,255,.9)'; }
 eraseBtn.onclick = () => { erase = !erase; updErase(); updPalette(); };
-document.getElementById('clearBtn').onclick = () => { if (confirm('عايز تعمل عالم جديد؟ القديم هيتمسح.')) { newWorld(); } };
+document.getElementById('clearBtn').onclick = () => { if (confirm('عايز تعمل عالم جديد؟ القديم هيتمسح.')) { newWorld(); spawnPlayer(); } };
+function updHearts() { document.getElementById('hearts').textContent = '❤️'.repeat(hearts) + '🖤'.repeat(5 - hearts); }
+
+function spawnPlayer() {
+  const gx = 34, gy = groundAt(gx);
+  player = { gx: gx * CELL + CELL / 2, gy: (gy - 2) * CELL, vy: 0, onGround: false, face: -1 };
+  cam.x = player.gx - W / 2; cam.y = player.gy - H / 2;
+  zombies = []; hearts = 5; updHearts();
+}
 document.getElementById('startBtn').onclick = () => {
   playing = true;
   world = load() || (newWorld(), world);
-  cam.x = COLS * CELL / 2 - W / 2; cam.y = 40 * CELL - H / 2;
+  spawnPlayer();
   document.getElementById('start').classList.add('hidden');
-  document.getElementById('palette').classList.remove('hidden');
-  document.getElementById('tools').classList.remove('hidden');
-  document.getElementById('hint').classList.remove('hidden');
+  for (const id of ['palette', 'tools', 'padL', 'padR', 'hearts']) document.getElementById(id).classList.remove('hidden');
   updPalette();
 };
+document.getElementById('againBtn').onclick = () => {
+  document.getElementById('over').classList.add('hidden');
+  spawnPlayer();
+  timeOfDay = 0.3;
+};
 
-// input: tap = place/remove, drag with 2 fingers or long drag = pan
-let touches = {}, panning = false, lastPan = null, downAt = null, downPos = null;
+// movement buttons
+function hold(btn, fn) {
+  const on = e => { e.preventDefault(); fn(true); };
+  const off = e => { e.preventDefault(); fn(false); };
+  btn.addEventListener('touchstart', on, { passive: false });
+  btn.addEventListener('touchend', off);
+  btn.addEventListener('mousedown', on);
+  btn.addEventListener('mouseup', off);
+  btn.addEventListener('mouseleave', () => fn(false));
+}
+hold(document.getElementById('leftBtn'), v => moveDir = v ? 1 : (moveDir === 1 ? 0 : moveDir));
+hold(document.getElementById('rightBtn'), v => moveDir = v ? -1 : (moveDir === -1 ? 0 : moveDir));
+hold(document.getElementById('jumpBtn'), v => { if (v) wantJump = true; });
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') moveDir = 1;
+  if (e.key === 'ArrowRight') moveDir = -1;
+  if (e.key === 'ArrowUp' || e.key === ' ') { wantJump = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowLeft' && moveDir === 1) moveDir = 0;
+  if (e.key === 'ArrowRight' && moveDir === -1) moveDir = 0;
+});
+
+// tap on world: hit zombie / place / remove
 function cellAt(px, py) {
   const gx = Math.floor((px + cam.x) / CELL), gy = Math.floor((py + cam.y) / CELL);
   return (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) ? { gx, gy } : null;
 }
 canvas.addEventListener('touchstart', e => {
   e.preventDefault();
-  if (e.touches.length === 2) { panning = true; lastPan = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; downAt = null; }
-  else { downAt = performance.now(); downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY }; lastPan = downPos; }
-}, { passive: false });
-canvas.addEventListener('touchmove', e => {
-  e.preventDefault();
   const t = e.touches[0];
-  const p = e.touches.length === 2 ? { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 } : { x: t.clientX, y: t.clientY };
-  if (lastPan && (panning || (downAt && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 14 && performance.now() - downAt > 120))) {
-    panning = true;
-    cam.x = Math.max(-100, Math.min(COLS * CELL - W + 100, cam.x - (p.x - lastPan.x)));
-    cam.y = Math.max(-100, Math.min(ROWS * CELL - H + 100, cam.y - (p.y - lastPan.y)));
-  }
-  lastPan = p;
+  tap(t.clientX, t.clientY);
 }, { passive: false });
-canvas.addEventListener('touchend', e => {
-  if (!panning && downAt && performance.now() - downAt < 400 && downPos) {
-    place(downPos.x, downPos.y);
-  }
-  if (e.touches.length === 0) { panning = false; lastPan = null; downAt = null; }
-});
-let mouseDown = null;
-canvas.addEventListener('mousedown', e => { mouseDown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; });
-canvas.addEventListener('mousemove', e => {
-  if (mouseDown) {
-    const dx = e.clientX - mouseDown.x, dy = e.clientY - mouseDown.y;
-    if (Math.hypot(dx, dy) > 14 && performance.now() - mouseDown.t > 120) {
-      mouseDown.moved = true;
-      cam.x = Math.max(-100, Math.min(COLS * CELL - W + 100, cam.x - dx));
-      cam.y = Math.max(-100, Math.min(ROWS * CELL - H + 100, cam.y - dy));
-      mouseDown.x = e.clientX; mouseDown.y = e.clientY;
-    }
-  }
-});
-canvas.addEventListener('mouseup', e => {
-  if (mouseDown && !mouseDown.moved) place(e.clientX, e.clientY);
-  mouseDown = null;
-});
-function place(px, py) {
+canvas.addEventListener('mousedown', e => tap(e.clientX, e.clientY));
+function tap(px, py) {
   if (!playing) return;
+  // zombie hit?
+  for (const z of zombies) {
+    const zx = z.x - cam.x, zy = z.y - cam.y;
+    if (Math.hypot(zx - px, zy - py) < 40) { z.hp--; z.knock = (z.x < player.gx ? -1 : 1) * 180; if (z.hp <= 0) z.dead = true; return; }
+  }
   const c = cellAt(px, py);
   if (!c) return;
+  // don't place inside player
+  const pr = playerRect();
+  if (!erase && c.gx * CELL < pr.x + pr.w && (c.gx + 1) * CELL > pr.x && c.gy * CELL < pr.y + pr.h && (c.gy + 1) * CELL > pr.y) return;
   world[c.gy][c.gx] = erase ? 0 : sel;
   save();
 }
+function playerRect() { return { x: player.gx - CELL * 0.4, y: player.gy, w: CELL * 0.8, h: CELL * 1.8 }; }
+function solidAt(gx, gy) {
+  if (gx < 0 || gx >= COLS) return true;
+  if (gy < 0 || gy >= ROWS) return false;
+  return solid(world[gy][gx]);
+}
 
-function blockColor(id) { const b = BLOCKS.find(b => b.id === id); return b ? b.c : '#000'; }
-function loop() {
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#7ec8ee'); bg.addColorStop(1, '#b8e0f5');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  const night = timeOfDay > 0.55;
+  // sky by time
+  const day = Math.max(0, Math.min(1, (0.55 - timeOfDay) / 0.2 + (timeOfDay > 0.9 ? (timeOfDay - 0.9) / 0.1 : 0)));
+  const ch = i => Math.round([0x87, 0xc5, 0xe8][i] + ([0x0b, 0x10, 0x26][i] - [0x87, 0xc5, 0xe8][i]) * (1 - day));
+  ctx.fillStyle = 'rgb(' + ch(0) + ',' + ch(1) + ',' + ch(2) + ')';
+  ctx.fillRect(0, 0, W, H);
+  // sun/moon
+  const sunA = timeOfDay * Math.PI * 2 - Math.PI / 2;
+  ctx.font = '34px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(night ? '🌙' : '☀️', W * 0.85, H * 0.14);
+  if (night) {
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let i = 0; i < 25; i++) ctx.fillRect((i * 173) % W, (i * 97) % (H / 2), 2, 2);
+  }
+  if (playing) {
+    timeOfDay += dt / DAY_LEN;
+    if (timeOfDay > 1) timeOfDay -= 1;
+    // player physics
+    const inWater = world[Math.max(0, Math.min(ROWS - 1, Math.floor((player.gy + CELL) / CELL)))]?.[Math.floor(player.gx / CELL)] === 5;
+    const spd = inWater ? 90 : 190, grav = inWater ? 400 : 2100;
+    player.gx += moveDir * spd * dt;
+    if (moveDir) player.face = moveDir;
+    player.vy += grav * dt;
+    if (inWater && player.vy > 60) player.vy = 60;
+    if (wantJump && (player.onGround || inWater)) { player.vy = inWater ? -300 : -720; player.onGround = false; }
+    wantJump = false;
+    let ny = player.gy + player.vy * dt;
+    // horizontal collision
+    const pr = playerRect();
+    const dirX = Math.sign(moveDir);
+    if (dirX) {
+      const edge = dirX > 0 ? pr.x + pr.w + 2 : pr.x - 2;
+      const gx = Math.floor((edge + moveDir * spd * dt) / CELL);
+      for (const yy of [Math.floor(pr.y / CELL), Math.floor((pr.y + pr.h - 4) / CELL)]) {
+        if (solidAt(gx, yy)) {
+          // try step up 1 block
+          if (!solidAt(gx, yy - 1) && !solidAt(gx, yy - 2) && player.onGround) { ny = (yy - 2) * CELL + 2; player.vy = 0; }
+          else player.gx = dirX > 0 ? gx * CELL - pr.w / 2 - CELL * 0.4 - 1 : (gx + 1) * CELL + CELL * 0.4 + 1;
+          break;
+        }
+      }
+    }
+    // vertical collision
+    const pr2 = playerRect();
+    const gyB = Math.floor((ny + pr2.h) / CELL), gyT = Math.floor(ny / CELL);
+    const gxL = Math.floor((pr2.x + 3) / CELL), gxR = Math.floor((pr2.x + pr2.w - 3) / CELL);
+    player.onGround = false;
+    if (player.vy >= 0 && (solidAt(gxL, gyB) || solidAt(gxR, gyB))) {
+      ny = gyB * CELL - pr2.h; player.vy = 0; player.onGround = true;
+    } else if (player.vy < 0 && (solidAt(gxL, gyT) || solidAt(gxR, gyT))) {
+      ny = (gyT + 1) * CELL; player.vy = 0;
+    }
+    player.gy = ny;
+    player.gx = Math.max(CELL * 0.5, Math.min(COLS * CELL - CELL * 0.5, player.gx));
+    if (player.gy > ROWS * CELL) spawnPlayer();
+    // camera follow
+    cam.x += ((player.gx - W / 2) - cam.x) * Math.min(1, dt * 5);
+    cam.y += ((player.gy - H * 0.55) - cam.y) * Math.min(1, dt * 5);
+    cam.x = Math.max(0, Math.min(COLS * CELL - W, cam.x));
+    cam.y = Math.max(0, Math.min(ROWS * CELL - H, cam.y));
+    // zombies at night
+    if (night && zombies.length < 4 && Math.random() < dt * 0.35) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const zx = Math.max(CELL, Math.min(COLS * CELL - CELL, player.gx + side * (W * 0.7)));
+      const gx = Math.floor(zx / CELL), gy = groundAt(gx);
+      zombies.push({ x: gx * CELL + CELL / 2, y: (gy - 2) * CELL, vy: 0, hp: 2, knock: 0 });
+    }
+    for (const z of zombies) {
+      const dir = Math.sign(player.gx - z.x) || 1;
+      z.x += dir * 55 * dt + (z.knock || 0) * dt;
+      if (z.knock) z.knock *= 0.9;
+      // gravity + ground
+      z.vy += 2100 * dt;
+      let zny = z.y + z.vy * dt;
+      const zgx = Math.floor(z.x / CELL), zgyB = Math.floor((zny + CELL * 1.8) / CELL);
+      if (solidAt(zgx, zgyB)) { zny = zgyB * CELL - CELL * 1.8; z.vy = 0; }
+      // step up
+      const zgxF = Math.floor((z.x + dir * CELL * 0.6) / CELL), zgyF = Math.floor((z.y + CELL) / CELL);
+      if (solidAt(zgxF, zgyF) && !solidAt(zgxF, zgyF - 1) && !solidAt(zgxF, zgyF - 2)) zny = (zgyF - 2) * CELL + 2, z.vy = 0;
+      z.y = zny;
+      // touch player?
+      const prr = playerRect();
+      if (Math.abs(z.x - player.gx) < CELL * 0.9 && z.y < prr.y + prr.h && z.y + CELL * 1.8 > prr.y) {
+        hearts--; updHearts();
+        z.knock = (z.x < player.gx ? -1 : 1) * 400;
+        player.vy = -400;
+        if (hearts <= 0) {
+          playing = false;
+          document.getElementById('over').classList.remove('hidden');
+        }
+      }
+    }
+    zombies = zombies.filter(z => !z.dead);
+    if (!night) zombies = zombies.filter(z => { z.fade = (z.fade || 0) + dt; return z.fade < 1; });
+  }
+  // draw world
   if (world) {
     const x0 = Math.max(0, Math.floor(cam.x / CELL)), x1 = Math.min(COLS - 1, Math.ceil((cam.x + W) / CELL));
     const y0 = Math.max(0, Math.floor(cam.y / CELL)), y1 = Math.min(ROWS - 1, Math.ceil((cam.y + H) / CELL));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const id = world[y][x];
       if (!id) continue;
+      const b = BLOCKS.find(b => b.id === id);
       const px = x * CELL - cam.x, py = y * CELL - cam.y;
-      ctx.fillStyle = blockColor(id);
+      ctx.fillStyle = b.c;
       ctx.fillRect(px, py, CELL, CELL);
-      ctx.fillStyle = 'rgba(255,255,255,.18)';
-      ctx.fillRect(px, py, CELL, 4);
+      ctx.fillStyle = id === 5 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.18)';
+      ctx.fillRect(px, py, CELL, 5);
       ctx.fillStyle = 'rgba(0,0,0,.12)';
-      ctx.fillRect(px, py + CELL - 4, CELL, 4);
+      ctx.fillRect(px, py + CELL - 5, CELL, 5);
       ctx.strokeStyle = 'rgba(0,0,0,.08)';
       ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
     }
+  }
+  // zombies
+  for (const z of zombies) {
+    ctx.globalAlpha = z.fade ? 1 - z.fade : 1;
+    ctx.font = Math.floor(CELL * 1.4) + 'px serif';
+    ctx.fillText('🧟', z.x - cam.x, z.y - cam.y + CELL);
+    ctx.globalAlpha = 1;
+  }
+  // player
+  if (player) {
+    ctx.font = Math.floor(CELL * 1.5) + 'px serif';
+    ctx.save();
+    ctx.translate(player.gx - cam.x, player.gy - cam.y + CELL * 0.9);
+    ctx.scale(player.face, 1);
+    ctx.fillText('🧍', 0, 0);
+    ctx.restore();
+  }
+  // night tint
+  if (night && playing) {
+    ctx.fillStyle = 'rgba(10,15,60,.28)';
+    ctx.fillRect(0, 0, W, H);
+  }
+  // time indicator
+  if (playing) {
+    ctx.font = '15px Tajawal, sans-serif'; ctx.fillStyle = night ? '#fff' : '#5c4a1e';
+    ctx.fillText(night ? '🌙 ليل — خد بالك من الزومبي!' : '☀️ نهار — ابني براحتك', W / 2, H - 20);
   }
   requestAnimationFrame(loop);
 }
