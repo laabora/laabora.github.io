@@ -27,8 +27,14 @@
 </script>
 <style>
   :root { --ink:#251f21; --ink2:#585254; --hair:#eae9ea; --page:#f4efec; --card:#ffffff; --teal:#73a89a; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:300; font-display:swap; src:url('/fonts/tajawal-300-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:300; font-display:swap; src:url('/fonts/tajawal-300-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:400; font-display:swap; src:url('/fonts/tajawal-400-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:400; font-display:swap; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap; src:url('/fonts/tajawal-700-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--page); color:var(--ink); font-family:"Segoe UI", Tahoma, Arial, sans-serif; line-height:1.7; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif; line-height:1.7; }
   .wrap { max-width:1000px; margin:0 auto; padding:24px 20px 48px; }
   header.site { text-align:center; padding:36px 0 8px; }
   header.site h1 { margin:0; font-size:42px; letter-spacing:-0.5px; }

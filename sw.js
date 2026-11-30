@@ -1,8 +1,14 @@
-const CACHE = 'maro-games-v9';
+const CACHE = 'maro-games-v10';
 const PRECACHE = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/fonts/tajawal-300-latin.woff2',
+  '/fonts/tajawal-300-arabic.woff2',
+  '/fonts/tajawal-400-latin.woff2',
+  '/fonts/tajawal-400-arabic.woff2',
+  '/fonts/tajawal-700-latin.woff2',
+  '/fonts/tajawal-700-arabic.woff2',
   '/img/icon-192.png',
   '/img/icon-512.png',
   '/img/lamma.jpg',

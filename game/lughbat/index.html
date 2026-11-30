@@ -7,8 +7,14 @@
 <meta name="description" content="حرّك المربعات بإصبعك أو بالأسهم. المربعان اللي ليهم نفس الرقم بيدمجوا في رقم أكبر. وصّل لـ 2048!">
 <style>
   :root { --page:#f7f4ef; --card:#fff; --ink:#1e1e24; --ink2:#6b6b76; --hair:#e6e1d8; --teal:#0e8a7d; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:300; font-display:swap; src:url('/fonts/tajawal-300-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:300; font-display:swap; src:url('/fonts/tajawal-300-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:400; font-display:swap; src:url('/fonts/tajawal-400-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:400; font-display:swap; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap; src:url('/fonts/tajawal-700-latin.woff2') format('woff2'); unicode-range:U+0000-00FF,U+2000-206F; }
+  @font-face { font-family:'Tajawal'; font-style:normal; font-weight:700; font-display:swap; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--page); color:var(--ink); font-family:"Segoe UI",Tahoma,Arial,sans-serif; line-height:1.7; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif; line-height:1.7; }
   .wrap { max-width:720px; margin:0 auto; padding:20px 18px 48px; }
   .top { text-align:center; padding:14px 0 20px; }
   .top a { color:var(--ink); text-decoration:none; font-size:22px; font-weight:800; }
