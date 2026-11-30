@@ -44,7 +44,7 @@ let plane, pipes, score, best = +(localStorage.getItem('tayara_best')||0), state
 bestEl.textContent = 'أحسن نتيجة: ' + best;
 function reset(){
   plane = { x: W*0.28, y: H/2, vy: 0 };
-  pipes = []; score = 0; gap = Math.max(H*0.26, 150); speed = 4;
+  pipes = []; score = 0; gap = Math.max(H*0.34, 200); speed = 4;
   scoreEl.textContent = '0';
   spawnTimer = 80;
 }
