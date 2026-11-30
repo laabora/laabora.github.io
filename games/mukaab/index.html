@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>مكعب القفز | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#131324; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.8; }
+  .overlay { position:fixed; inset:0; background:rgba(15,15,32,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.9; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#ff8a3d,#e63946); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(230,57,70,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">👆 دوس في أي حتة عشان تقفز</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🟧 مكعب القفز</h1>
+  <p>المكعب بيجري لوحده! دوس في أي حتة في الشاشة عشان تقفز فوق الشوك والحفر. كل ما تعدي أكتر، السرعة بتزيد.</p>
+  <button class="btn" id="startBtn">ابدأ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>خبطت!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, GROUND;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  GROUND = H * 0.78;
+}
+window.addEventListener('resize', resize); resize();
+
+const SIZE = 42, GRAV = 2600, JUMP = -950;
+let cube, obstacles, dist, speed, playing = false;
+let score = 0, best = +(localStorage.getItem('mukaab-best') || 0);
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function spawnObstacle(x) {
+  const roll = Math.random();
+  if (roll < 0.55) { // spike(s)
+    const n = 1 + Math.floor(Math.random() * Math.min(3, 1 + dist / 400));
+    return { type: 'spike', x, w: n * 34, n };
+  }
+  if (roll < 0.8) return { type: 'block', x, w: 40, h: rand(50, 90) };
+  return { type: 'gap', x, w: rand(90, 150) };
+}
+function startGame() {
+  cube = { y: GROUND - SIZE, vy: 0, rot: 0, onGround: true };
+  obstacles = []; dist = 0; speed = 320; score = 0;
+  let x = W + 300;
+  for (let i = 0; i < 30; i++) { const o = spawnObstacle(x); obstacles.push(o); x += o.w + rand(280, 480); }
+  playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('mukaab-best', best); }
+  document.getElementById('finalScore').textContent = 'عدّيت ' + score + ' متر';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+function jump() { if (playing && cube.onGround) { cube.vy = JUMP; cube.onGround = false; } }
+canvas.addEventListener('touchstart', e => { e.preventDefault(); jump(); }, { passive: false });
+canvas.addEventListener('mousedown', jump);
+window.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); if (!playing) startGame(); else jump(); } });
+
+const CX = 0.28; // cube x fraction
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1b1b3a'); bg.addColorStop(1, '#131324');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // stars
+  ctx.fillStyle = 'rgba(255,255,255,.4)';
+  for (let i = 0; i < 30; i++) { const sx = (i * 173 - dist * 0.3) % (W + 20); ctx.fillRect((sx + W + 20) % (W + 20) - 10, (i * 97) % (GROUND - 100), 2, 2); }
+
+  const cubeX = W * CX;
+  if (playing) {
+    speed = 320 + Math.min(dist * 0.06, 320);
+    dist += speed * dt;
+    score = Math.floor(dist / 40);
+    if (score % 5 === 0) updHud();
+    // physics
+    cube.vy += GRAV * dt;
+    cube.y += cube.vy * dt;
+    cube.rot += (cube.onGround ? 0 : 5.5 * dt);
+    // ground with gaps
+    let groundHere = true;
+    for (const o of obstacles) if (o.type === 'gap' && cubeX + SIZE * 0.7 > o.x && cubeX + SIZE * 0.3 < o.x + o.w) { groundHere = false; break; }
+    if (groundHere && cube.y >= GROUND - SIZE && cube.vy > 0) {
+      cube.y = GROUND - SIZE; cube.vy = 0; cube.onGround = true;
+      cube.rot = Math.round(cube.rot / (Math.PI / 2)) * (Math.PI / 2);
+    } else if (!groundHere && cube.y >= GROUND - SIZE) {
+      cube.onGround = false;
+      if (cube.y > H + 60) return endGame(), requestAnimationFrame(loop);
+    } else if (cube.y < GROUND - SIZE) cube.onGround = false;
+    // move obstacles + collisions
+    for (const o of obstacles) {
+      o.x -= speed * dt;
+      if (o.type === 'spike') {
+        for (let i = 0; i < o.n; i++) {
+          const sx = o.x + i * 34;
+          if (cubeX + SIZE - 8 > sx && cubeX + 8 < sx + 34 && cube.y + SIZE > GROUND - 26) return endGame(), requestAnimationFrame(loop);
+        }
+      } else if (o.type === 'block') {
+        if (cubeX + SIZE - 6 > o.x && cubeX + 6 < o.x + o.w && cube.y + SIZE > GROUND - o.h + 4) return endGame(), requestAnimationFrame(loop);
+      }
+    }
+    obstacles = obstacles.filter(o => o.x + o.w > -100);
+    const lastO = obstacles[obstacles.length - 1];
+    if (lastO && lastO.x < W + 400) {
+      const o = spawnObstacle(lastO.x + lastO.w + rand(280, 480));
+      obstacles.push(o);
+    }
+  }
+  // ground
+  ctx.fillStyle = '#2f2f5a';
+  ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = '#4848a0';
+  ctx.fillRect(0, GROUND, W, 6);
+  // gaps drawn as holes
+  for (const o of obstacles) {
+    if (o.type === 'gap') {
+      ctx.fillStyle = '#0a0a18';
+      ctx.fillRect(o.x, GROUND, o.w, H - GROUND);
+    } else if (o.type === 'spike') {
+      ctx.fillStyle = '#e63946';
+      for (let i = 0; i < o.n; i++) {
+        const sx = o.x + i * 34;
+        ctx.beginPath(); ctx.moveTo(sx, GROUND); ctx.lineTo(sx + 17, GROUND - 30); ctx.lineTo(sx + 34, GROUND); ctx.closePath(); ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#6c6ce0';
+      ctx.beginPath(); ctx.roundRect(o.x, GROUND - o.h, o.w, o.h, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(o.x, GROUND - o.h, o.w, 6);
+    }
+  }
+  // cube
+  ctx.save();
+  ctx.translate(cubeX + SIZE / 2, cube.y + SIZE / 2);
+  ctx.rotate(cube.rot);
+  ctx.fillStyle = '#ff8a3d';
+  ctx.beginPath(); ctx.roundRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE, 8); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-8, -6, 5, 0, 7); ctx.arc(8, -6, 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(-8, -6, 2.4, 0, 7); ctx.arc(8, -6, 2.4, 0, 7); ctx.fill();
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>

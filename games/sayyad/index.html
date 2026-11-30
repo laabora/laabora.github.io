@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>صياد السمك | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#0a3d62; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; align-items:flex-start; color:#fff; pointer-events:none; z-index:5; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .score { font-size:30px; font-weight:700; }
+  .best { font-size:14px; opacity:.9; }
+  .timer { font-size:22px; font-weight:700; background:rgba(0,0,0,.3); border-radius:999px; padding:4px 16px; }
+  .overlay { position:fixed; inset:0; background:rgba(8,44,72,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#38ada9,#1e90ff); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,144,255,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="timer" id="timer">60</div>
+  <div class="best">دوس على المية عشان ترمي الخطاف<br>🐡 القنفذ بيخصم!</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🎣 صياد السمك</h1>
+  <p>دوس على المية تحت المركب عشان ترمي الخطاف وتصطاد. السمك الكبير بنقاط أكتر، بس خد بالك من سمك القنفذ 🐡 لأنه بيخصم ١٥ نقطة!</p>
+  <button class="btn" id="startBtn">ابدأ الصيد</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>خلص الوقت!</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, WATER;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  WATER = H * 0.22;
+}
+window.addEventListener('resize', resize); resize();
+
+const KINDS = [
+  { e: '🐟', s: 26, pts: 5,  p: 0.34 },
+  { e: '🐠', s: 30, pts: 10, p: 0.30 },
+  { e: '🦑', s: 34, pts: 15, p: 0.16 },
+  { e: '🐡', s: 30, pts: -15, p: 0.20 },
+];
+let fish, hook, score, best = +(localStorage.getItem('sayyad-best') || 0);
+let timeLeft, playing = false, spawnT, bubbles = [];
+
+function pickKind() {
+  let r = Math.random(), acc = 0;
+  for (const k of KINDS) { acc += k.p; if (r <= acc) return k; }
+  return KINDS[0];
+}
+function spawnFish() {
+  const k = pickKind();
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  fish.push({ k, x: dir > 0 ? -60 : W + 60, y: WATER + 40 + Math.random() * (H - WATER - 80),
+    dir, spd: (40 + Math.random() * 70) * dir, wob: Math.random() * 7 });
+}
+function startGame() {
+  fish = []; for (let i = 0; i < 7; i++) spawnFish(), fish[i].x = Math.random() * W;
+  hook = { state: 'idle', x: W / 2, y: WATER + 6, ty: 0, tx: 0, caught: null };
+  score = 0; timeLeft = 60; spawnT = 1.5; playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('sayyad-best', best); }
+  document.getElementById('finalScore').textContent = 'صطادت ' + score + ' نقطة';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+function cast(x, y) {
+  if (!playing || hook.state !== 'idle' || y < WATER) return;
+  hook.state = 'drop'; hook.tx = x; hook.ty = y;
+  hook.x = W / 2; hook.y = WATER + 6;
+}
+canvas.addEventListener('touchstart', e => { e.preventDefault(); const t = e.touches[0]; cast(t.clientX, t.clientY); }, { passive: false });
+canvas.addEventListener('mousedown', e => cast(e.clientX, e.clientY));
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  // water bg
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#87c5e8'); bg.addColorStop(WATER / H, '#4aa3d8'); bg.addColorStop(1, '#0a3d62');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // sun + clouds
+  ctx.fillStyle = 'rgba(255,235,130,.95)';
+  ctx.beginPath(); ctx.arc(W * 0.15, WATER * 0.4, 24, 0, 7); ctx.fill();
+  // waves
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, WATER + Math.sin(x / 40 + now / 600 + i) * 3 + i * 3);
+    ctx.stroke();
+  }
+  // boat
+  ctx.fillStyle = '#8d5a2b';
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 60, WATER + 2); ctx.lineTo(W / 2 + 60, WATER + 2);
+  ctx.lineTo(W / 2 + 40, WATER + 26); ctx.lineTo(W / 2 - 40, WATER + 26); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6d431f'; ctx.fillRect(W / 2 - 60, WATER - 2, 120, 6);
+  ctx.font = '30px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🧑', W / 2, WATER - 14);
+
+  if (playing) {
+    timeLeft -= dt;
+    document.getElementById('timer').textContent = Math.max(0, Math.ceil(timeLeft));
+    if (timeLeft <= 0) { endGame(); }
+    spawnT -= dt;
+    if (spawnT <= 0 && fish.length < 10) { spawnFish(); spawnT = 1 + Math.random() * 1.5; }
+  }
+  // bubbles
+  if (Math.random() < 0.08) bubbles.push({ x: Math.random() * W, y: H + 10, r: 2 + Math.random() * 4 });
+  bubbles = bubbles.filter(b => (b.y -= 30 * dt) > WATER);
+  ctx.fillStyle = 'rgba(255,255,255,.25)';
+  for (const b of bubbles) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); }
+  // fish
+  for (const f of fish) {
+    f.x += f.spd * dt; f.wob += dt * 4;
+    const fy = f.y + Math.sin(f.wob) * 6;
+    ctx.save();
+    ctx.translate(f.x, fy);
+    ctx.scale(f.dir < 0 ? 1 : -1, 1);
+    ctx.font = f.k.s + 'px serif';
+    ctx.fillText(f.k.e, 0, 0);
+    ctx.restore();
+    f._y = fy;
+  }
+  fish = fish.filter(f => f.x > -80 && f.x < W + 80 && !f.caught);
+  // hook
+  if (playing && hook.state !== 'idle') {
+    if (hook.state === 'drop') {
+      const dx = hook.tx - hook.x, dy = hook.ty - hook.y, d = Math.hypot(dx, dy);
+      if (d < 14) hook.state = 'reel';
+      else { hook.x += dx / d * 420 * dt; hook.y += dy / d * 420 * dt; }
+      // catch check
+      for (const f of fish) {
+        if (Math.hypot(f.x - hook.x, f._y - hook.y) < f.k.s * 0.8) {
+          f.caught = true; hook.caught = f; hook.state = 'reel'; break;
+        }
+      }
+    } else {
+      const dx = W / 2 - hook.x, dy = WATER + 6 - hook.y, d = Math.hypot(dx, dy);
+      if (d < 16) {
+        if (hook.caught) { score = Math.max(0, score + hook.caught.k.pts); updHud(); hook.caught = null; }
+        hook.state = 'idle';
+      } else { hook.x += dx / d * 520 * dt; hook.y += dy / d * 520 * dt; }
+    }
+    ctx.strokeStyle = '#eee'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W / 2, WATER - 2); ctx.lineTo(hook.x, hook.y); ctx.stroke();
+    ctx.fillStyle = '#bbb';
+    ctx.beginPath(); ctx.arc(hook.x, hook.y, 6, 0, 7); ctx.fill();
+    if (hook.caught) {
+      ctx.font = hook.caught.k.s + 'px serif';
+      ctx.fillText(hook.caught.k.e, hook.x, hook.y + hook.caught.k.s * 0.9);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>

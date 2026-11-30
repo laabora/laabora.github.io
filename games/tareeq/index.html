@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>عبور الطريق | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#2d6a4f; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:10px; right:14px; left:14px; display:flex; justify-content:space-between; color:#fff; pointer-events:none; z-index:5; }
+  .score { font-size:30px; font-weight:700; text-shadow:0 2px 6px rgba(0,0,0,.4); }
+  .best { font-size:14px; opacity:.85; }
+  .overlay { position:fixed; inset:0; background:rgba(20,50,35,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.9; max-width:340px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#74c69d,#2d6a4f); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+  .final { font-size:26px; font-weight:700; color:#ffd76a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud hidden" id="hud">
+  <div><div class="score" id="score">0</div><div class="best" id="best">أحسن نتيجة: 0</div></div>
+  <div class="best">👆 اسحب أو استخدم الأسهم</div>
+</div>
+<div class="overlay" id="start">
+  <h1>🐸 عبور الطريق</h1>
+  <p>ساعد الضفدع يعدّي الطريق من غير ما عربية تدوسه! كل خطوة لقدام بنقطة. اسحب فوق/تحت/يمين/شمال أو استخدم الأسهم.</p>
+  <button class="btn" id="startBtn">ابدأ</button>
+</div>
+<div class="overlay hidden" id="over">
+  <h1>اتدست! 🚗</h1>
+  <div class="final" id="finalScore"></div>
+  <p id="newBest" class="final hidden">🎉 نتيجة جديدة!</p>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR, CELL;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  CELL = Math.min(W / 9, H / 16);
+}
+window.addEventListener('resize', resize); resize();
+
+const CAR_COLORS = ['#e63946', '#457b9d', '#f4a261', '#9b5de5', '#06d6a0'];
+let frog, rows, camRow, maxRow, playing = false;
+let score = 0, best = +(localStorage.getItem('tareeq-best') || 0);
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+// row 0 = start grass; rows 1..N roads/grass; generated on demand
+const rowCache = new Map();
+function getRow(r) {
+  if (rowCache.has(r)) return rowCache.get(r);
+  let row;
+  if (r <= 0 || r % 5 === 0) row = { type: 'grass', cars: [] };
+  else {
+    const dir = r % 2 === 0 ? 1 : -1;
+    const speed = rand(90, 160) + Math.min(r * 4, 120);
+    const count = Math.max(1, Math.round(rand(2, 3.2) - Math.min(r / 25, 1)));
+    const cars = [];
+    for (let i = 0; i < count; i++) {
+      cars.push({ x: i * (W / count) + rand(0, 60), w: rand(70, 120), c: CAR_COLORS[(Math.random() * CAR_COLORS.length) | 0] });
+    }
+    row = { type: 'road', dir, speed, cars };
+  }
+  rowCache.set(r, row);
+  return row;
+}
+function rowY(r) { return H - (r - camRow + 2) * CELL; }
+
+function startGame() {
+  frog = { c: 4, r: 0, animT: 0, fromC: 4, fromR: 0 };
+  camRow = 0; maxRow = 0; score = 0;
+  rowCache.clear();
+  playing = true;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  updHud();
+}
+function endGame() {
+  playing = false;
+  const nb = score > best;
+  if (nb) { best = score; localStorage.setItem('tareeq-best', best); }
+  document.getElementById('finalScore').textContent = 'عدّيت ' + score + ' خطوة';
+  document.getElementById('newBest').classList.toggle('hidden', !nb);
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('over').classList.remove('hidden');
+}
+function updHud() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent = 'أحسن نتيجة: ' + Math.max(best, score);
+}
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('againBtn').onclick = startGame;
+
+function move(dc, dr) {
+  if (!playing || frog.animT > 0) return;
+  const nc = Math.max(0, Math.min(8, frog.c + dc));
+  const nr = Math.max(0, frog.r + dr);
+  frog.fromC = frog.c; frog.fromR = frog.r;
+  frog.c = nc; frog.r = nr; frog.animT = 0.13;
+  if (nr > maxRow) { maxRow = nr; score = nr; updHud(); }
+}
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowUp') move(0, 1);
+  else if (e.key === 'ArrowDown') move(0, -1);
+  else if (e.key === 'ArrowLeft') move(-1, 0);
+  else if (e.key === 'ArrowRight') move(1, 0);
+  else if ((e.key === ' ' || e.key === 'Enter') && !playing) startGame();
+});
+let ts = null;
+canvas.addEventListener('touchstart', e => { e.preventDefault(); ts = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: false });
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (!ts) return;
+  const dx = e.changedTouches[0].clientX - ts.x, dy = e.changedTouches[0].clientY - ts.y;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) { move(0, 1); ts = null; return; } // tap = forward
+  if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0);
+  else move(0, dy < 0 ? 1 : -1);
+  ts = null;
+}, { passive: false });
+
+function drawCar(x, y, w, h, color, dir) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(x, y + 4, w, h - 8, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  const wx = dir > 0 ? x + w * 0.62 : x + w * 0.12;
+  ctx.fillRect(wx, y + 8, w * 0.26, h - 22);
+  ctx.fillStyle = '#222';
+  ctx.beginPath(); ctx.arc(x + w * 0.22, y + h - 4, 6, 0, 7); ctx.arc(x + w * 0.78, y + h - 4, 6, 0, 7); ctx.fill();
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  ctx.clearRect(0, 0, W, H);
+
+  if (playing) {
+    // camera follows upward
+    const target = Math.max(0, frog.r - 6);
+    camRow += (target - camRow) * Math.min(1, dt * 6);
+    if (frog.animT > 0) frog.animT -= dt;
+  }
+  const ox = (W - CELL * 9) / 2;
+
+  // rows visible
+  const rMin = Math.max(0, Math.floor(camRow) - 4), rMax = Math.ceil(camRow) + 18;
+  for (let r = rMin; r <= rMax; r++) {
+    const row = getRow(r);
+    const y = rowY(r);
+    if (y > H + CELL || y < -CELL * 2) continue;
+    if (row.type === 'grass') {
+      ctx.fillStyle = r % 2 ? '#40916c' : '#52b788';
+      ctx.fillRect(0, y, W, CELL);
+    } else {
+      ctx.fillStyle = '#343a40';
+      ctx.fillRect(0, y, W, CELL);
+      ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3; ctx.setLineDash([20, 16]);
+      ctx.beginPath(); ctx.moveTo(0, y + CELL / 2); ctx.lineTo(W, y + CELL / 2); ctx.stroke();
+      ctx.setLineDash([]);
+      if (playing) for (const car of row.cars) {
+        car.x += row.dir * row.speed * dt;
+        if (row.dir > 0 && car.x > W + 40) car.x = -car.w - 40;
+        if (row.dir < 0 && car.x + car.w < -40) car.x = W + 40;
+      }
+      for (const car of row.cars) drawCar(car.x, y + 4, car.w, CELL - 8, car.c, row.dir);
+    }
+  }
+  // frog
+  if (playing) {
+    const t = frog.animT > 0 ? 1 - frog.animT / 0.13 : 1;
+    const fc = frog.fromC + (frog.c - frog.fromC) * t;
+    const fr = frog.fromR + (frog.r - frog.fromR) * t;
+    const fx = ox + fc * CELL + CELL / 2;
+    const fy = rowY(fr) + CELL / 2 - Math.sin(t * Math.PI) * 14;
+    ctx.font = `${CELL * 0.66}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🐸', fx, fy);
+    // collision
+    const row = getRow(Math.round(fr));
+    if (row.type === 'road' && frog.animT <= 0) {
+      for (const car of row.cars) {
+        if (fx > car.x - 6 && fx < car.x + car.w + 6) { endGame(); break; }
+      }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) startGame();
+</script>
+</body>
+</html>
