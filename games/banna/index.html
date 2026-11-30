@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>بنّاء البلوكات | LAABORA</title>
+<style>
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-400-arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Tajawal'; src:url('/fonts/tajawal-700-arabic.woff2') format('woff2'); font-weight:700; font-display:swap; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#87c5e8; font-family:'Tajawal',sans-serif; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .palette { position:fixed; bottom:10px; right:50%; transform:translateX(50%); display:flex; gap:6px; background:rgba(255,255,255,.9); border-radius:16px; padding:8px; z-index:5; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  .palette button { width:44px; height:44px; border:2px solid transparent; border-radius:10px; font-size:22px; cursor:pointer; background:#f0ece2; }
+  .palette button.sel { border-color:#e67e22; background:#fff; }
+  .tools { position:fixed; top:10px; left:10px; display:flex; gap:8px; z-index:5; }
+  .tools button { background:rgba(255,255,255,.9); border:0; border-radius:999px; padding:8px 14px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  .hint { position:fixed; top:10px; right:10px; background:rgba(255,255,255,.85); border-radius:999px; padding:8px 14px; font-size:13px; color:#5c4a1e; z-index:5; }
+  .overlay { position:fixed; inset:0; background:rgba(60,45,15,.9); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:10; color:#fff; text-align:center; padding:20px; }
+  .overlay h1 { font-size:44px; font-weight:700; }
+  .overlay p { font-size:17px; opacity:.92; max-width:360px; line-height:1.7; }
+  .btn { background:linear-gradient(135deg,#27ae60,#1e8449); color:#fff; border:0; border-radius:999px; padding:14px 46px; font-family:inherit; font-size:22px; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(30,132,73,.4); }
+  .btn:active { transform:scale(.96); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hint hidden" id="hint">دوس عشان تبني 🧱 · اسحب بصباعين عشان تحرك الكاميرا</div>
+<div class="tools hidden" id="tools">
+  <button id="eraseBtn">🧽 مسح: لأ</button>
+  <button id="clearBtn">🗑️ عالم جديد</button>
+</div>
+<div class="palette hidden" id="palette"></div>
+<div class="overlay" id="start">
+  <h1>🧱 بنّاء البلوكات</h1>
+  <p>عالمك أنت! ابني بيوت وقلاع وأي حاجة تيجي في بالك بالبلوكات الملونة. اختار البلوك من تحت ودوس في أي حتة عشان تحطه. عالمك بيتحفظ على موبايلك لوحده.</p>
+  <button class="btn" id="startBtn">ابدأ البناء</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const CELL = 28, COLS = 60, ROWS = 60;
+const BLOCKS = [
+  { id: 1, e: '🟩', c: '#6abe30', name: 'عشب' },
+  { id: 2, e: '🟫', c: '#8d5a2b', name: 'طين' },
+  { id: 3, e: '⬜', c: '#b8b8c0', name: 'حجر' },
+  { id: 4, e: '🟨', c: '#e8c45a', name: 'رمل' },
+  { id: 5, e: '🟦', c: '#4aa3d8', name: 'مية' },
+  { id: 6, e: '🟧', c: '#d97b2e', name: 'طوب' },
+  { id: 7, e: '🪵', c: '#6d431f', name: 'خشب' },
+  { id: 8, e: '🌿', c: '#2e7d32', name: 'ورق شجر' },
+  { id: 9, e: '🧊', c: '#aee1f9', name: 'تلج' },
+  { id: 10, e: '🟥', c: '#c0392b', name: 'أحمر' },
+];
+let world, cam = { x: 0, y: 0 }, sel = 1, erase = false;
+let playing = false;
+
+function newWorld() {
+  world = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  // ground
+  for (let x = 0; x < COLS; x++) {
+    const g = 40 + Math.floor(Math.sin(x / 6) * 2);
+    for (let y = g; y < ROWS; y++) world[y][x] = y === g ? 1 : (y < g + 4 ? 2 : 3);
+  }
+  save();
+}
+function save() { try { localStorage.setItem('banna-world', JSON.stringify(world)); } catch (e) {} }
+function load() {
+  try {
+    const w = JSON.parse(localStorage.getItem('banna-world'));
+    if (w && w.length === ROWS && w[0].length === COLS) return w;
+  } catch (e) {}
+  return null;
+}
+
+const palette = document.getElementById('palette');
+for (const b of BLOCKS) {
+  const btn = document.createElement('button');
+  btn.textContent = b.e;
+  btn.title = b.name;
+  btn.onclick = () => { sel = b.id; erase = false; updPalette(); updErase(); };
+  btn.dataset.id = b.id;
+  palette.appendChild(btn);
+}
+function updPalette() {
+  for (const btn of palette.children) btn.classList.toggle('sel', +btn.dataset.id === sel && !erase);
+}
+const eraseBtn = document.getElementById('eraseBtn');
+function updErase() { eraseBtn.textContent = erase ? '🧽 مسح: أيوه' : '🧽 مسح: لأ'; eraseBtn.style.background = erase ? '#ffd76a' : 'rgba(255,255,255,.9)'; }
+eraseBtn.onclick = () => { erase = !erase; updErase(); updPalette(); };
+document.getElementById('clearBtn').onclick = () => { if (confirm('عايز تعمل عالم جديد؟ القديم هيتمسح.')) { newWorld(); } };
+document.getElementById('startBtn').onclick = () => {
+  playing = true;
+  world = load() || (newWorld(), world);
+  cam.x = COLS * CELL / 2 - W / 2; cam.y = 40 * CELL - H / 2;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('palette').classList.remove('hidden');
+  document.getElementById('tools').classList.remove('hidden');
+  document.getElementById('hint').classList.remove('hidden');
+  updPalette();
+};
+
+// input: tap = place/remove, drag with 2 fingers or long drag = pan
+let touches = {}, panning = false, lastPan = null, downAt = null, downPos = null;
+function cellAt(px, py) {
+  const gx = Math.floor((px + cam.x) / CELL), gy = Math.floor((py + cam.y) / CELL);
+  return (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) ? { gx, gy } : null;
+}
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (e.touches.length === 2) { panning = true; lastPan = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; downAt = null; }
+  else { downAt = performance.now(); downPos = { x: e.touches[0].clientX, y: e.touches[0].clientY }; lastPan = downPos; }
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  const p = e.touches.length === 2 ? { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 } : { x: t.clientX, y: t.clientY };
+  if (lastPan && (panning || (downAt && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 14 && performance.now() - downAt > 120))) {
+    panning = true;
+    cam.x = Math.max(-100, Math.min(COLS * CELL - W + 100, cam.x - (p.x - lastPan.x)));
+    cam.y = Math.max(-100, Math.min(ROWS * CELL - H + 100, cam.y - (p.y - lastPan.y)));
+  }
+  lastPan = p;
+}, { passive: false });
+canvas.addEventListener('touchend', e => {
+  if (!panning && downAt && performance.now() - downAt < 400 && downPos) {
+    place(downPos.x, downPos.y);
+  }
+  if (e.touches.length === 0) { panning = false; lastPan = null; downAt = null; }
+});
+let mouseDown = null;
+canvas.addEventListener('mousedown', e => { mouseDown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; });
+canvas.addEventListener('mousemove', e => {
+  if (mouseDown) {
+    const dx = e.clientX - mouseDown.x, dy = e.clientY - mouseDown.y;
+    if (Math.hypot(dx, dy) > 14 && performance.now() - mouseDown.t > 120) {
+      mouseDown.moved = true;
+      cam.x = Math.max(-100, Math.min(COLS * CELL - W + 100, cam.x - dx));
+      cam.y = Math.max(-100, Math.min(ROWS * CELL - H + 100, cam.y - dy));
+      mouseDown.x = e.clientX; mouseDown.y = e.clientY;
+    }
+  }
+});
+canvas.addEventListener('mouseup', e => {
+  if (mouseDown && !mouseDown.moved) place(e.clientX, e.clientY);
+  mouseDown = null;
+});
+function place(px, py) {
+  if (!playing) return;
+  const c = cellAt(px, py);
+  if (!c) return;
+  world[c.gy][c.gx] = erase ? 0 : sel;
+  save();
+}
+
+function blockColor(id) { const b = BLOCKS.find(b => b.id === id); return b ? b.c : '#000'; }
+function loop() {
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#7ec8ee'); bg.addColorStop(1, '#b8e0f5');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (world) {
+    const x0 = Math.max(0, Math.floor(cam.x / CELL)), x1 = Math.min(COLS - 1, Math.ceil((cam.x + W) / CELL));
+    const y0 = Math.max(0, Math.floor(cam.y / CELL)), y1 = Math.min(ROWS - 1, Math.ceil((cam.y + H) / CELL));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const id = world[y][x];
+      if (!id) continue;
+      const px = x * CELL - cam.x, py = y * CELL - cam.y;
+      ctx.fillStyle = blockColor(id);
+      ctx.fillRect(px, py, CELL, CELL);
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fillRect(px, py, CELL, 4);
+      ctx.fillStyle = 'rgba(0,0,0,.12)';
+      ctx.fillRect(px, py + CELL - 4, CELL, 4);
+      ctx.strokeStyle = 'rgba(0,0,0,.08)';
+      ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if (location.search.includes('play=1')) document.getElementById('startBtn').onclick();
+</script>
+</body>
+</html>
