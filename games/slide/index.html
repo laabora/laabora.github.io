@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>اللوحة المنزلقة | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#26304a; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #moves { font-size:22px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #board { position:fixed; inset:0; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:70px 18px 30px; align-content:center; }
+  .tile { aspect-ratio:1/1; border-radius:12px; background:linear-gradient(145deg,#ffd75e,#f0b429); color:#26304a; display:flex; align-items:center; justify-content:center; font-size:34px; font-weight:800; box-shadow:0 3px 0 #b8860b; transition:transform .1s; }
+  .tile:active { transform:scale(.95); }
+  .tile.empty { background:transparent; box-shadow:none; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,26,44,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#26304a; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="moves">0 حركة</div><div id="best">أحسن نتيجة: -</div></div>
+<div id="board"></div>
+<div id="overlay">
+  <h1>اللوحة المنزلقة</h1>
+  <p id="howto">رتّب الأرقام من ١ لـ ١٥ بالترتيب! دوس على أي رقم جنب المكان الفاضي عشان يتحرك. كل ما تخلص بعدد حركات أقل، تبقى أشطر!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const board = document.getElementById('board');
+const movesEl = document.getElementById('moves'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+const N = 4;
+let best = +(localStorage.getItem('slide_best')||0);
+bestEl.textContent = best ? 'أحسن نتيجة: ' + best + ' حركة' : 'أحسن نتيجة: -';
+let tiles, moves, state = 'menu';
+const AR = ['١','٢','٣','٤','٥','٦','٧','٨','٩','١٠','١١','١٢','١٣','١٤','١٥'];
+function build(){
+  tiles = [...Array(15).keys()].map(i => i+1).concat([0]);
+  do {
+    for (let k = 0; k < 300; k++){
+      const z = tiles.indexOf(0);
+      const r = Math.floor(z/N), cix = z%N;
+      const opts = [];
+      if (r > 0) opts.push(z-N);
+      if (r < N-1) opts.push(z+N);
+      if (cix > 0) opts.push(z-1);
+      if (cix < N-1) opts.push(z+1);
+      const p = opts[Math.floor(Math.random()*opts.length)];
+      [tiles[z], tiles[p]] = [tiles[p], tiles[z]];
+    }
+  } while (isSolved());
+  moves = 0; movesEl.textContent = '0 حركة';
+  render();
+}
+function render(){
+  board.innerHTML = '';
+  tiles.forEach((v, i) => {
+    const d = document.createElement('div');
+    d.className = 'tile' + (v === 0 ? ' empty' : '');
+    d.textContent = v ? AR[v-1] : '';
+    if (v) d.addEventListener('pointerdown', () => moveTile(i));
+    board.appendChild(d);
+  });
+}
+function moveTile(i){
+  if (state !== 'play') return;
+  const z = tiles.indexOf(0);
+  const r1 = Math.floor(i/N), c1 = i%N, r2 = Math.floor(z/N), c2 = z%N;
+  if (Math.abs(r1-r2) + Math.abs(c1-c2) !== 1) return;
+  [tiles[z], tiles[i]] = [tiles[i], tiles[z]];
+  moves++; movesEl.textContent = moves + ' حركة';
+  render();
+  if (isSolved()) win();
+}
+function isSolved(){
+  for (let i = 0; i < 15; i++) if (tiles[i] !== i+1) return false;
+  return tiles[15] === 0;
+}
+function win(){
+  state = 'over';
+  if (!best || moves < best){ best = moves; localStorage.setItem('slide_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best + ' حركة'; msg.textContent = 'خلصتها في ' + moves + ' حركة — رقم قياسي! 🏆'; }
+  else msg.textContent = 'خلصتها في ' + moves + ' حركة! 👏';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { build(); state = 'play'; overlay.classList.add('hidden'); });
+build(); state = 'menu';
+if (location.search.includes('play=1')){ build(); state = 'play'; overlay.classList.add('hidden'); }
+</script>
+</body>
+</html>

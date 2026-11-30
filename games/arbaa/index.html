@@ -27,15 +27,19 @@
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="overlay">
   <h1>٤ تكسب</h1>
-  <p id="howto">دوس على العمود عشان ترمي قرصك الأحمر. اللي يعمل ٤ في خط واحد — طول أو عرض أو قُطر — يكسب! انت بتلعب ضد الكمبيوتر الأصفر.</p>
+  <p id="howto">دوس على العمود عشان ترمي قرصك. اللي يعمل ٤ في خط واحد — طول أو عرض أو قُطر — يكسب! لوحدك ضد الكمبيوتر، أو اتنين على نفس الموبايل: الأحمر والأصفر بالدور.</p>
   <div id="msg"></div>
-  <button id="start">ابدأ</button>
+  <div>
+    <button id="btn1">لاعب واحد 🤖</button>
+    <button id="btn2" style="background:#5ab8e0">لاعبين 👥</button>
+  </div>
 </div>
 <script>
 const c = document.getElementById('c'), x = c.getContext('2d');
 const winsEl = document.getElementById('wins'), turnEl = document.getElementById('turn');
 const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
-const startBtn = document.getElementById('start');
+const btn1 = document.getElementById('btn1'), btn2 = document.getElementById('btn2');
+let mode = 1, curP = 1;
 const COLS = 7, ROWS = 6;
 let cell, offX, offY, grid, state = 'menu', anim = null;
 let wins = +(localStorage.getItem('arbaa_wins')||0);
@@ -100,25 +104,33 @@ function finishAnim(){
   anim = null;
   if (won){
     state = 'over';
-    if (p === 1){ wins++; localStorage.setItem('arbaa_wins', wins); winsEl.textContent = '🏆 ' + wins; msg.textContent = 'كسبت! برافو عليك 🎉'; }
-    else msg.textContent = 'الكمبيوتر كسب.. حاول تاني!';
-    startBtn.textContent = 'العب تاني';
+    if (mode === 1){
+      if (p === 1){ wins++; localStorage.setItem('arbaa_wins', wins); winsEl.textContent = '🏆 ' + wins; msg.textContent = 'كسبت! برافو عليك 🎉'; }
+      else msg.textContent = 'الكمبيوتر كسب.. حاول تاني!';
+    } else {
+      msg.textContent = p === 1 ? 'كسب الأحمر! 🔴🎉' : 'كسب الأصفر! 🟡🎉';
+    }
     overlay.classList.remove('hidden');
     return;
   }
   if (full){
     state = 'over';
-    msg.textContent = 'تعادل! اللعبة الجاية ليك 🤝';
-    startBtn.textContent = 'العب تاني';
+    msg.textContent = 'تعادل! اللعبة الجاية ليكو 🤝';
     overlay.classList.remove('hidden');
     return;
   }
-  if (p === 1){
-    turnEl.textContent = 'الكمبيوتر بيفكر...';
-    state = 'ai';
-    setTimeout(() => { if (state === 'ai'){ play(aiMove(), 2); } }, 450);
+  if (mode === 1){
+    if (p === 1){
+      turnEl.textContent = 'الكمبيوتر بيفكر...';
+      state = 'ai';
+      setTimeout(() => { if (state === 'ai'){ play(aiMove(), 2); } }, 450);
+    } else {
+      turnEl.textContent = 'دورك يا بطل';
+      state = 'play';
+    }
   } else {
-    turnEl.textContent = 'دورك يا بطل';
+    curP = p === 1 ? 2 : 1;
+    turnEl.textContent = curP === 1 ? 'دور الأحمر 🔴' : 'دور الأصفر 🟡';
     state = 'play';
   }
 }
@@ -126,12 +138,12 @@ c.addEventListener('pointerdown', e => {
   if (state !== 'play' || anim) return;
   const rect = c.getBoundingClientRect();
   const col = Math.floor((e.clientX - rect.left) / cell);
-  if (col >= 0 && col < COLS) play(col, 1);
+  if (col >= 0 && col < COLS) play(col, mode === 2 ? curP : 1);
 });
 addEventListener('keydown', e => {
   if (state !== 'play' || anim) return;
   const n = parseInt(e.key);
-  if (n >= 1 && n <= 7) play(n - 1, 1);
+  if (n >= 1 && n <= 7) play(n - 1, mode === 2 ? curP : 1);
 });
 function draw(){
   x.clearRect(0, 0, c.width, c.height);
@@ -160,7 +172,8 @@ function loop(){
   requestAnimationFrame(loop);
 }
 newGrid(); resize();
-startBtn.addEventListener('click', () => { newGrid(); state = 'play'; turnEl.textContent = 'دورك يا بطل'; overlay.classList.add('hidden'); });
+btn1.addEventListener('click', () => { mode = 1; newGrid(); state = 'play'; turnEl.textContent = 'دورك يا بطل'; overlay.classList.add('hidden'); });
+btn2.addEventListener('click', () => { mode = 2; curP = 1; newGrid(); state = 'play'; turnEl.textContent = 'دور الأحمر 🔴'; overlay.classList.add('hidden'); });
 if (location.search.includes('play=1')){ newGrid(); state = 'play'; overlay.classList.add('hidden'); }
 loop();
 </script>

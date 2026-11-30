@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>فين الكورة؟ | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#3d2b1f; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; }
+  #status { position:fixed; top:14px; left:12px; color:#ffd75e; font-size:15px; z-index:5; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(32,20,12,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#3d2b1f; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="status"></div>
+<div id="overlay">
+  <h1>فين الكورة؟</h1>
+  <p id="howto">الكورة تحت واحد من التلات أكواب. ركّز معاها كويس وهي بتتقلب، وبعدين دوس على الكوب اللي تحته الكورة! كل جولة أسرع من اللي قبلها.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const statusEl = document.getElementById('status');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('akwab_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let cups, ballCup, score, lives, state = 'menu', phase = 'idle', anim = null, reveal = -1, liftT = 0;
+function cupX(i){ return W/2 + (i-1) * (W*0.28); }
+function reset(){
+  cups = [0,1,2].map(i => ({ slot: i, x: cupX(i) }));
+  score = 0; lives = 3; phase = 'idle'; reveal = -1;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+}
+function startRound(){
+  ballCup = Math.floor(Math.random()*3);
+  phase = 'show'; liftT = 0; reveal = ballCup;
+  statusEl.textContent = 'افتكر مكان الكورة...';
+  setTimeout(() => { phase = 'hide'; setTimeout(beginShuffle, 500); }, 1400);
+}
+function beginShuffle(){
+  phase = 'shuffle'; statusEl.textContent = 'ركّز! 👀';
+  const swaps = Math.min(5 + score, 12);
+  const swapTime = Math.max(650 - score*30, 300);
+  let done = 0;
+  function doSwap(){
+    if (done >= swaps){ phase = 'guess'; statusEl.textContent = 'فين الكورة؟ 🤔'; anim = null; return; }
+    let a = Math.floor(Math.random()*3), b;
+    do { b = Math.floor(Math.random()*3); } while (b === a);
+    const cupA = cups.find(cp => cp.slot === a), cupB = cups.find(cp => cp.slot === b);
+    anim = { a: cupA, b: cupB, t: 0, dur: swapTime, ax: cupA.x, bx: cupB.x, as: a, bs: b };
+    done++;
+    anim.onEnd = doSwap;
+  }
+  doSwap();
+}
+c.addEventListener('pointerdown', e => {
+  if (phase !== 'guess') return;
+  const y = e.clientY, cx = e.clientX;
+  const cy = H*0.55;
+  for (const cp of cups){
+    if (Math.abs(cx - cp.x) < W*0.13 && y > cy - 120 && y < cy + 60){
+      phase = 'reveal'; reveal = cp.slot;
+      liftT = 0;
+      const correct = cp.slot === ballCup;
+      setTimeout(() => {
+        if (correct){
+          score++; scoreEl.textContent = score;
+          statusEl.textContent = 'صح! 👏';
+          setTimeout(startRound, 800);
+        } else {
+          lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+          statusEl.textContent = 'غلط! كانت هنا 💔';
+          if (lives <= 0) gameOver();
+          else setTimeout(startRound, 1200);
+        }
+      }, 900);
+      return;
+    }
+  }
+});
+function draw(){
+  x.fillStyle = '#3d2b1f'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#5a4230';
+  x.beginPath(); x.ellipse(W/2, H*0.62, W*0.48, 26, 0, 0, 7); x.fill();
+  const cy = H*0.55;
+  for (const cp of cups){
+    let lift = 0;
+    if (phase === 'show' && cp.slot === ballCup) lift = Math.min(liftT, 1) * 70;
+    if (phase === 'reveal' && cp.slot === reveal) lift = Math.min(liftT, 1) * 70;
+    if ((phase === 'show' || phase === 'reveal') && cp.slot === ballCup){
+      x.font = '34px serif'; x.textAlign = 'center';
+      x.fillText('⚽', cp.x, cy + 34);
+    }
+    x.save();
+    x.translate(cp.x, cy - lift);
+    x.fillStyle = '#c0392b';
+    x.beginPath();
+    x.moveTo(-W*0.1, 50); x.lineTo(-W*0.075, -40); x.quadraticCurveTo(0, -62, W*0.075, -40); x.lineTo(W*0.1, 50);
+    x.closePath(); x.fill();
+    x.fillStyle = '#e74c3c';
+    x.beginPath(); x.ellipse(0, -40, W*0.075, 10, 0, 0, 7); x.fill();
+    x.restore();
+  }
+}
+function loop(){
+  if (anim){
+    anim.t += 16;
+    const k = Math.min(anim.t / anim.dur, 1);
+    const ease = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+    anim.a.x = anim.ax + (anim.bx - anim.ax) * ease;
+    anim.b.x = anim.bx + (anim.ax - anim.bx) * ease;
+    if (k >= 1){
+      anim.a.slot = anim.bs; anim.b.slot = anim.as;
+      anim.a.x = cupX(anim.bs); anim.b.x = cupX(anim.as);
+      const f = anim.onEnd; anim = null;
+      if (f) setTimeout(f, 60);
+    }
+  }
+  liftT += 0.05;
+  draw();
+  requestAnimationFrame(loop);
+}
+function gameOver(){
+  state = 'over'; phase = 'idle';
+  if (score > best){ best = score; localStorage.setItem('akwab_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'نتيجتك: ' + score;
+  startBtn.textContent = 'العب تاني';
+  statusEl.textContent = '';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); startRound(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); startRound(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

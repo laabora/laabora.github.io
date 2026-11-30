@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>بولينج | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1d2b45; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #throws { font-size:14px; opacity:.85; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(14,22,38,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#1d2b45; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="throws">الرمية 1 من 3</div></div>
+<div id="overlay">
+  <h1>بولينج</h1>
+  <p id="howto">اسحب الكورة لفوق بسرعة عشان ترميها على الخشبات! اتجاه السحب بيحدد زاوية الكورة. عندك ٣ رميات، اجمع أكبر عدد خشبات.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), throwsEl = document.getElementById('throws');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('bawling_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let pins, ball, state = 'menu', throwNum, totalScore, swipe = null, rolling = false;
+function laneX(t){ return W/2; }
+function setupPins(){
+  pins = [];
+  const cx = W/2, topY = H*0.16, gap = 26;
+  for (let row = 0; row < 4; row++)
+    for (let i = 0; i <= row; i++)
+      pins.push({ x: cx + (i - row/2)*gap, y: topY + row*gap, down: false, vy: 0, vx: 0 });
+}
+function reset(){
+  setupPins();
+  ball = { x: W/2, y: H*0.85, r: 18, vx: 0, vy: 0 };
+  throwNum = 1; totalScore = 0; rolling = false;
+  scoreEl.textContent = '0'; throwsEl.textContent = 'الرمية 1 من 3';
+}
+c.addEventListener('pointerdown', e => {
+  if (state !== 'play' || rolling) return;
+  swipe = { x0: e.clientX, y0: e.clientY, t0: Date.now() };
+});
+c.addEventListener('pointerup', e => {
+  if (!swipe || rolling || state !== 'play') return;
+  const dy = swipe.y0 - e.clientY, dx = e.clientX - swipe.x0;
+  swipe = null;
+  if (dy < 40) return;
+  const power = Math.min(dy / 12, 22);
+  ball.vy = -power;
+  ball.vx = Math.max(-6, Math.min(6, dx / 25));
+  rolling = true;
+});
+function loop(){
+  if (state === 'play' && rolling){
+    ball.x += ball.vx; ball.y += ball.vy;
+    ball.vy *= 0.995; ball.vx *= 0.99;
+    if (ball.x < W*0.2 + ball.r){ ball.x = W*0.2 + ball.r; ball.vx = Math.abs(ball.vx)*0.6; }
+    if (ball.x > W*0.8 - ball.r){ ball.x = W*0.8 - ball.r; ball.vx = -Math.abs(ball.vx)*0.6; }
+    for (const p of pins){
+      if (p.down) { p.x += p.vx; p.y += p.vy; p.vx *= 0.9; p.vy *= 0.9; continue; }
+      if (Math.hypot(p.x - ball.x, p.y - ball.y) < ball.r + 10){
+        p.down = true;
+        p.vx = (p.x - ball.x) * 0.15 + ball.vx * 0.4;
+        p.vy = ball.vy * 0.35;
+        totalScore++; scoreEl.textContent = totalScore;
+        for (const q of pins){
+          if (!q.down && q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 30 && Math.random() < 0.5){
+            q.down = true; q.vx = p.vx * 0.7; q.vy = p.vy * 0.7;
+            totalScore++; scoreEl.textContent = totalScore;
+          }
+        }
+      }
+    }
+    if (ball.y < -40 || Math.abs(ball.vy) < 0.5 && ball.y < H*0.5){
+      endThrow();
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function endThrow(){
+  rolling = false;
+  if (throwNum >= 3){
+    gameOver();
+    return;
+  }
+  throwNum++;
+  throwsEl.textContent = 'الرمية ' + throwNum + ' من 3';
+  pins = pins.filter(p => !p.down);
+  pins.forEach(p => { p.vx = 0; p.vy = 0; });
+  if (!pins.length) setupPins();
+  ball = { x: W/2, y: H*0.85, r: 18, vx: 0, vy: 0 };
+}
+function draw(){
+  x.fillStyle = '#1d2b45'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#c8956c';
+  x.fillRect(W*0.2, 0, W*0.6, H);
+  x.strokeStyle = 'rgba(255,255,255,.15)';
+  x.beginPath(); x.moveTo(W*0.35, 0); x.lineTo(W*0.35, H); x.stroke();
+  x.beginPath(); x.moveTo(W*0.65, 0); x.lineTo(W*0.65, H); x.stroke();
+  for (const p of pins){
+    if (p.down) continue;
+    x.fillStyle = '#fff';
+    x.beginPath(); x.ellipse(p.x, p.y, 8, 12, 0, 0, 7); x.fill();
+    x.fillStyle = '#e05656';
+    x.fillRect(p.x - 8, p.y - 4, 16, 4);
+  }
+  x.beginPath(); x.arc(ball.x, ball.y, ball.r, 0, 7);
+  x.fillStyle = '#7c3aed'; x.fill();
+  x.fillStyle = 'rgba(255,255,255,.35)';
+  x.beginPath(); x.arc(ball.x - 5, ball.y - 5, 5, 0, 7); x.fill();
+}
+function gameOver(){
+  state = 'over';
+  if (totalScore > best){ best = totalScore; localStorage.setItem('bawling_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎳'; }
+  else msg.textContent = 'نتيجتك: ' + totalScore + ' خشبة من 30';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

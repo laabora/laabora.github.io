@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>هبوط على القمر | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#0b1026; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #fuel { font-size:13px; color:#9ad; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(6,10,28,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#0b1026; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="fuel">وقود: 100</div></div>
+<div id="overlay">
+  <h1>هبوط على القمر</h1>
+  <p id="howto">انزل بالمركبة على منصة الهبوط الخضرا بهدوء! دوس مطوّلًا على الشاشة للدفع لفوق، واسحب يمين وشمال للاتجاه. لو نزلت بسرعة هتتحطم. كل هبوط ناجح بمية نقطة!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), fuelEl = document.getElementById('fuel');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let best = +(localStorage.getItem('qamar_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let lander, pad, stars, score, state = 'menu', thrust = false, dirX = 0, fuel;
+let bgStars = [];
+for (let i = 0; i < 60; i++) bgStars.push({ x: Math.random(), y: Math.random()*0.8, r: Math.random()*1.6 + 0.4 });
+function newLander(){
+  lander = { x: W/2, y: 70, vx: 0, vy: 0 };
+  fuel = 100;
+  pad = { x: W*0.15 + Math.random()*W*0.6, w: 90 + Math.random()*40 };
+}
+function reset(){ score = 0; scoreEl.textContent = '0'; newLander(); fuelEl.textContent = 'وقود: 100'; }
+addEventListener('pointerdown', e => { thrust = true; dirX = (e.clientX - W/2) / (W/2); });
+addEventListener('pointermove', e => { if (thrust) dirX = (e.clientX - W/2) / (W/2); });
+addEventListener('pointerup', () => { thrust = false; dirX = 0; });
+addEventListener('pointercancel', () => { thrust = false; dirX = 0; });
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => keys[e.code] = false);
+function loop(){
+  if (state === 'play'){
+    const th = thrust || keys.Space;
+    const dx = dirX || (keys.ArrowLeft ? -0.7 : keys.ArrowRight ? 0.7 : 0);
+    lander.vy += 0.045;
+    if (th && fuel > 0){
+      lander.vy -= 0.105;
+      lander.vx += dx * 0.05;
+      fuel = Math.max(0, fuel - 0.35);
+      fuelEl.textContent = 'وقود: ' + Math.floor(fuel);
+    }
+    lander.vx *= 0.995;
+    lander.x += lander.vx; lander.y += lander.vy;
+    if (lander.x < 12){ lander.x = 12; lander.vx = Math.abs(lander.vx)*0.4; }
+    if (lander.x > W - 12){ lander.x = W - 12; lander.vx = -Math.abs(lander.vx)*0.4; }
+    const groundY = H - 46;
+    if (lander.y >= groundY){
+      const onPad = lander.x > pad.x - 10 && lander.x < pad.x + pad.w + 10;
+      if (onPad && lander.vy < 1.1 && Math.abs(lander.vx) < 0.8){
+        score++; scoreEl.textContent = score;
+        msgFlash('هبوط ناجح! 🌙');
+        newLander();
+      } else {
+        gameOver(onPad ? 'نزلت بسرعة كبيرة! 💥' : 'هبطت بره المنصة! 💥');
+      }
+    }
+    if (lander.y < 30){ lander.y = 30; lander.vy = Math.max(lander.vy, 0); }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+let flashMsg = '', flashT = 0;
+function msgFlash(t){ flashMsg = t; flashT = 60; }
+function draw(){
+  x.fillStyle = '#0b1026'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#fff';
+  for (const s of bgStars){ x.globalAlpha = 0.3 + s.r*0.3; x.beginPath(); x.arc(s.x*W, s.y*H, s.r, 0, 7); x.fill(); }
+  x.globalAlpha = 1;
+  const groundY = H - 46;
+  x.fillStyle = '#3a3f55';
+  x.fillRect(0, groundY + 22, W, H - groundY);
+  x.fillStyle = '#4caf50';
+  x.fillRect(pad.x, groundY + 12, pad.w, 10);
+  x.fillStyle = '#c8ccd8';
+  x.beginPath(); x.roundRect(lander.x - 12, lander.y - 14, 24, 26, 6); x.fill();
+  x.fillStyle = '#5ab8e0';
+  x.beginPath(); x.arc(lander.x, lander.y - 4, 6, 0, 7); x.fill();
+  x.strokeStyle = '#c8ccd8'; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(lander.x - 12, lander.y + 12); x.lineTo(lander.x - 18, lander.y + 22); x.stroke();
+  x.beginPath(); x.moveTo(lander.x + 12, lander.y + 12); x.lineTo(lander.x + 18, lander.y + 22); x.stroke();
+  if ((thrust || keys.Space) && fuel > 0 && state === 'play'){
+    x.fillStyle = '#ff9d3c';
+    x.beginPath();
+    x.moveTo(lander.x - 6, lander.y + 12);
+    x.lineTo(lander.x, lander.y + 24 + Math.random()*10);
+    x.lineTo(lander.x + 6, lander.y + 12);
+    x.closePath(); x.fill();
+  }
+  x.fillStyle = '#8b93ad'; x.font = '12px Tahoma'; x.textAlign = 'center';
+  x.fillText('السرعة: ' + lander.vy.toFixed(1), W/2, H - 10);
+  if (flashT > 0){
+    flashT--;
+    x.fillStyle = '#ffd75e'; x.font = 'bold 26px Tahoma';
+    x.fillText(flashMsg, W/2, H*0.35);
+  }
+}
+function gameOver(reason){
+  state = 'over';
+  if (score > best){ best = score; localStorage.setItem('qamar_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = reason + ' — رقم قياسي جديد! 🎉'; }
+  else msg.textContent = reason + ' هبوطات ناجحة: ' + score;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
