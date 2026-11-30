@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>توتو لاند | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:linear-gradient(#aee7ff,#e8f9ff); overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; color:#22506e; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #lives { color:#ff6b81; font-size:18px; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(24,60,84,.9); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#22506e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div><div id="lives">♥♥♥</div></div>
+<div id="overlay">
+  <h1>توتو لاند</h1>
+  <p id="howto">ساعد توتو يقفز من منصة للتانية! دوس على الشاشة (أو مسافة) عشان يقفز. اجمع النجوم ⭐ ومتقعش بين المنصات. اللعبة بتسرّع كل ما تلعب أكتر!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1, 2); W = innerWidth; H = innerHeight;
+  c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+
+let best = +(localStorage.getItem('toto_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let toto, plats, stars, speed, score, lives, state = 'menu', spawnX;
+
+function reset(){
+  score = 0; lives = 3; speed = 3.2;
+  scoreEl.textContent = '0'; livesEl.textContent = '♥♥♥';
+  plats = [];
+  stars = [];
+  toto = { x: W*0.3, y: H*0.5, vy: 0, r: 20, onPlat: true, plat: 0 };
+  let px = -20, py = H*0.62;
+  for (let i = 0; i < 8; i++){
+    plats.push({ x: px, y: py, w: 110 + Math.random()*60 });
+    px = plats[i].x + plats[i].w + 90 + Math.random()*90;
+    py = clamp(py + (Math.random()*140 - 70), H*0.3, H*0.8);
+    maybeStar(plats[i]);
+  }
+  spawnX = px;
+}
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function maybeStar(p){
+  if (Math.random() < 0.5) stars.push({ x: p.x + p.w/2, y: p.y - 34, r: 12, got: false });
+}
+function jump(){
+  if (state !== 'play') return;
+  if (toto.onPlat){ toto.vy = -11.5; toto.onPlat = false; }
+}
+addEventListener('pointerdown', jump);
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); jump(); } });
+function loop(){
+  if (state === 'play'){
+    speed = Math.min(3.2 + score*0.06, 8);
+    plats.forEach(p => p.x -= speed);
+    stars.forEach(s => s.x -= speed);
+    while (plats.length && plats[0].x + plats[0].w < -40){
+      plats.shift();
+      const last = plats[plats.length-1];
+      const w = 100 + Math.random()*70;
+      const gap = 90 + Math.random()*90 + speed*6;
+      const ny = clamp(last.y + (Math.random()*150 - 75), H*0.3, H*0.8);
+      const np = { x: Math.max(spawnX, last.x + last.w + gap), y: ny, w };
+      plats.push(np); maybeStar(np);
+      spawnX = np.x + np.w;
+    }
+    spawnX -= speed;
+    if (!toto.onPlat){
+      toto.vy += 0.55;
+      toto.y += toto.vy;
+    }
+    let on = -1;
+    for (let i = 0; i < plats.length; i++){
+      const p = plats[i];
+      if (toto.vy >= 0 && toto.y + toto.r >= p.y && toto.y + toto.r <= p.y + 22 &&
+          toto.x > p.x - toto.r*0.4 && toto.x < p.x + p.w + toto.r*0.4){
+        on = i; break;
+      }
+    }
+    if (on >= 0){
+      toto.y = plats[on].y - toto.r;
+      toto.vy = 0; toto.onPlat = true;
+    } else if (toto.onPlat){
+      let still = false;
+      for (const p of plats){
+        if (Math.abs(toto.y + toto.r - p.y) < 2 && toto.x > p.x - toto.r*0.4 && toto.x < p.x + p.w + toto.r*0.4){ still = true; toto.y = p.y - toto.r; break; }
+      }
+      if (!still) toto.onPlat = false;
+    }
+    if (toto.onPlat){ score += speed > 6 ? 2 : 1; if (score % 5 === 0) scoreEl.textContent = Math.floor(score/5); }
+    for (const s of stars){
+      if (!s.got && Math.hypot(s.x - toto.x, s.y - toto.y) < toto.r + s.r){
+        s.got = true; score += 25; scoreEl.textContent = Math.floor(score/5);
+      }
+    }
+    if (toto.y > H + 50){
+      lives--; livesEl.textContent = '♥'.repeat(Math.max(lives,0));
+      if (lives <= 0){ gameOver(); }
+      else {
+        const p = plats.find(p => p.x + p.w > W*0.35) || plats[0];
+        toto.x = W*0.3; toto.y = p.y - toto.r; toto.vy = 0; toto.onPlat = true;
+      }
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+function draw(){
+  x.clearRect(0,0,W,H);
+  x.fillStyle = '#fff'; x.globalAlpha = .8;
+  for (let i = 0; i < 4; i++){
+    const cx = ((i*220 - (Date.now()/60) % 220) + W) % (W + 160) - 80;
+    x.beginPath(); x.ellipse(cx, 70 + i*46, 42, 18, 0, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+  for (const p of plats){
+    x.fillStyle = '#7ec850';
+    x.beginPath(); x.roundRect(p.x, p.y, p.w, 16, 8); x.fill();
+    x.fillStyle = '#5aa03a';
+    x.fillRect(p.x, p.y + 12, p.w, 6);
+  }
+  for (const s of stars){
+    if (s.got) continue;
+    x.font = '24px serif'; x.textAlign = 'center';
+    x.fillText('⭐', s.x, s.y + 8);
+  }
+  x.beginPath(); x.arc(toto.x, toto.y, toto.r, 0, 7);
+  x.fillStyle = '#ffb84d'; x.fill();
+  x.strokeStyle = '#d98a1f'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = '#222';
+  x.beginPath(); x.arc(toto.x - 7, toto.y - 4, 3, 0, 7); x.fill();
+  x.beginPath(); x.arc(toto.x + 7, toto.y - 4, 3, 0, 7); x.fill();
+  x.strokeStyle = '#222'; x.lineWidth = 2;
+  x.beginPath(); x.arc(toto.x, toto.y + 4, 8, 0.15*Math.PI, 0.85*Math.PI); x.stroke();
+}
+function gameOver(){
+  state = 'over';
+  const final = Math.floor(score/5);
+  if (final > best){ best = final; localStorage.setItem('toto_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'وقع توتو! نتيجتك: ' + final;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); state = 'play'; reset(); });
+reset(); state = 'menu';
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); state='play'; reset(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

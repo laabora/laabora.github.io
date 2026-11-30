@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>اضرب واكسب | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:linear-gradient(#7ec850,#4e9a3c); overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:none; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; text-shadow:0 1px 3px rgba(0,0,0,.4); }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.85; }
+  #timebar { position:fixed; top:0; right:0; height:5px; background:#ffd75e; width:100%; z-index:6; }
+  #board { position:fixed; inset:0; display:grid; grid-template-columns:repeat(3,1fr); gap:14px; padding:80px 22px 40px; align-content:center; }
+  .hole { position:relative; aspect-ratio:1/1; background:radial-gradient(ellipse at center, #5d3a1a 0%, #3d2510 70%); border-radius:50%; overflow:hidden; }
+  .mole { position:absolute; left:50%; bottom:-100%; transform:translateX(-50%); font-size:52px; transition:bottom .15s; }
+  .hole.up .mole { bottom:18%; }
+  .hole.bonked .mole { transform:translateX(-50%) rotate(35deg); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(20,40,14,.9); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#2c4a12; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="timebar"></div>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="board"></div>
+<div id="overlay">
+  <h1>اضرب واكسب</h1>
+  <p id="howto">القنافذ بتطلع من الجحور! دوس على القنفد بسرعة تكسب نقطة. خد بالك: متدوسش على القنبلة 💣 وإلا هتخسر ٥ نقط! عندك ٣٠ ثانية.</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const board = document.getElementById('board');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), timebar = document.getElementById('timebar');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+let best = +(localStorage.getItem('edrab_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+const holes = [];
+for (let i = 0; i < 9; i++){
+  const h = document.createElement('div'); h.className = 'hole';
+  const m = document.createElement('div'); m.className = 'mole'; m.textContent = '🦔';
+  h.appendChild(m); board.appendChild(h); holes.push(h);
+  h.addEventListener('pointerdown', () => {
+    if (!playing || !h.classList.contains('up')) return;
+    if (h.dataset.bomb === '1'){ score = Math.max(0, score - 5); }
+    else { score++; }
+    scoreEl.textContent = score;
+    h.classList.remove('up'); h.classList.add('bonked');
+    setTimeout(() => h.classList.remove('bonked'), 200);
+  });
+}
+let playing = false, score = 0, spawnTimer = null, tickTimer = null, left = 30;
+function spawn(){
+  if (!playing) return;
+  const free = holes.filter(h => !h.classList.contains('up'));
+  if (free.length){
+    const h = free[Math.floor(Math.random()*free.length)];
+    const bomb = Math.random() < 0.18;
+    h.dataset.bomb = bomb ? '1' : '0';
+    h.querySelector('.mole').textContent = bomb ? '💣' : '🦔';
+    h.classList.add('up');
+    setTimeout(() => h.classList.remove('up'), 550 + Math.random()*500);
+  }
+  spawnTimer = setTimeout(spawn, Math.max(320, 750 - (30-left)*16));
+}
+function start(){
+  score = 0; left = 30; playing = true;
+  scoreEl.textContent = '0';
+  timebar.style.transition = 'none'; timebar.style.width = '100%';
+  void timebar.offsetWidth;
+  timebar.style.transition = 'width 30s linear'; timebar.style.width = '0%';
+  overlay.classList.add('hidden');
+  tickTimer = setInterval(() => {
+    left--;
+    if (left <= 0){ stop(); }
+  }, 1000);
+  spawn();
+}
+function stop(){
+  playing = false;
+  clearInterval(tickTimer); clearTimeout(spawnTimer);
+  holes.forEach(h => h.classList.remove('up'));
+  if (score > best){ best = score; localStorage.setItem('edrab_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+  else msg.textContent = 'خلص الوقت! نتيجتك: ' + score;
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', start);
+if (location.search.includes('play=1')) start();
+</script>
+</body>
+</html>

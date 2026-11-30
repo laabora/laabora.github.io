@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>كنز الألغام | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#2e4633; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #mines { font-size:22px; font-weight:800; }
+  #timer { font-size:13px; opacity:.8; margin-top:2px; }
+  #best { font-size:13px; opacity:.75; }
+  #flagbtn { position:fixed; top:8px; left:12px; z-index:5; background:#ffd75e; color:#2e4633; border:0; border-radius:12px; padding:10px 18px; font-size:16px; font-weight:800; font-family:inherit; }
+  #flagbtn.off { background:#cdd6c9; }
+  #board { position:fixed; inset:0; display:grid; grid-template-columns:repeat(8,1fr); gap:4px; padding:70px 14px 20px; align-content:center; }
+  .cell { aspect-ratio:1/1; background:#5f7d5a; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; }
+  .cell.open { background:#e8e0c8; }
+  .cell.n1 { color:#2563eb; } .cell.n2 { color:#16a34a; } .cell.n3 { color:#dc2626; } .cell.n4 { color:#7c3aed; }
+  .cell.n5 { color:#b45309; } .cell.n6 { color:#0d9488; } .cell.n7 { color:#111; } .cell.n8 { color:#666; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(24,40,27,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#2e4633; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="mines">💣 10</div><div id="timer">0 ث</div><div id="best">أحسن وقت: -</div></div>
+<button id="flagbtn">🚩 وضع العلامة</button>
+<div id="board"></div>
+<div id="overlay">
+  <h1>كنز الألغام</h1>
+  <p id="howto">افتح المربعات واحدة واحدة من غير ما تدوس على لغم! الرقم بيقولك قد إيه لغم حوالينه. دوس زرار 🚩 عشان تحط علامة على اللغم. أول نقطة دايمًا آمنة!</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const board = document.getElementById('board');
+const minesEl = document.getElementById('mines'), timerEl = document.getElementById('timer'), bestEl = document.getElementById('best');
+const flagBtn = document.getElementById('flagbtn');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+const N = 8, MINES = 10;
+let best = +(localStorage.getItem('algham_best')||0);
+bestEl.textContent = best ? 'أحسن وقت: ' + best + ' ث' : 'أحسن وقت: -';
+let cells, mineSet, started, flagMode = false, secs, tickTimer = null, over = false, openedCount = 0, flagCount = 0;
+flagBtn.addEventListener('click', () => {
+  flagMode = !flagMode;
+  flagBtn.classList.toggle('off', !flagMode);
+  flagBtn.textContent = flagMode ? '🚩 وضع العلامة' : '👆 وضع الفتح';
+});
+function neighbors(i){
+  const r = Math.floor(i/N), c = i%N, out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++){
+    if (!dr && !dc) continue;
+    const rr = r+dr, cc = c+dc;
+    if (rr >= 0 && rr < N && cc >= 0 && cc < N) out.push(rr*N+cc);
+  }
+  return out;
+}
+function setup(safeIdx){
+  mineSet = new Set();
+  while (mineSet.size < MINES){
+    const m = Math.floor(Math.random()*N*N);
+    if (m === safeIdx || neighbors(safeIdx).includes(m)) continue;
+    mineSet.add(m);
+  }
+}
+function build(){
+  board.innerHTML = ''; cells = [];
+  for (let i = 0; i < N*N; i++){
+    const d = document.createElement('div');
+    d.className = 'cell'; d.dataset.i = i;
+    d.addEventListener('pointerdown', onTap);
+    board.appendChild(d); cells.push(d);
+  }
+  mineSet = null; started = false; over = false; openedCount = 0; flagCount = 0; secs = 0;
+  minesEl.textContent = '💣 ' + MINES; timerEl.textContent = '0 ث';
+  clearInterval(tickTimer);
+}
+function onTap(e){
+  if (over) return;
+  const i = +e.currentTarget.dataset.i, el = cells[i];
+  if (flagMode){
+    if (el.classList.contains('open')) return;
+    if (el.textContent === '🚩'){ el.textContent = ''; flagCount--; }
+    else { el.textContent = '🚩'; flagCount++; }
+    minesEl.textContent = '💣 ' + (MINES - flagCount);
+    return;
+  }
+  if (el.textContent === '🚩' || el.classList.contains('open')) return;
+  if (!started){
+    started = true; setup(i);
+    tickTimer = setInterval(() => { secs++; timerEl.textContent = secs + ' ث'; }, 1000);
+  }
+  if (mineSet.has(i)){ boom(i); return; }
+  open(i);
+  if (openedCount === N*N - MINES) win();
+}
+function open(i){
+  const el = cells[i];
+  if (el.classList.contains('open') || el.textContent === '🚩') return;
+  el.classList.add('open'); openedCount++;
+  const n = neighbors(i).filter(j => mineSet.has(j)).length;
+  if (n){ el.textContent = n; el.classList.add('n' + n); }
+  else neighbors(i).forEach(open);
+}
+function boom(i){
+  over = true; clearInterval(tickTimer);
+  mineSet.forEach(m => { cells[m].textContent = '💣'; cells[m].classList.add('open'); });
+  cells[i].style.background = '#e05656';
+  msg.textContent = 'انفجر اللغم! 💥 حاول تاني';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+function win(){
+  over = true; clearInterval(tickTimer);
+  if (!best || secs < best){ best = secs; localStorage.setItem('algham_best', best); bestEl.textContent = 'أحسن وقت: ' + best + ' ث'; msg.textContent = 'كسبت في ' + secs + ' ثانية — رقم قياسي! 🏆'; }
+  else msg.textContent = 'كسبت في ' + secs + ' ثانية! 🏆';
+  startBtn.textContent = 'العب تاني';
+  overlay.classList.remove('hidden');
+}
+startBtn.addEventListener('click', () => { build(); overlay.classList.add('hidden'); });
+build();
+if (location.search.includes('play=1')){ build(); overlay.classList.add('hidden'); }
+</script>
+</body>
+</html>

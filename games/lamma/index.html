@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>لمّة جماعية | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#3b1f4e; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; font-size:14px; opacity:.85; }
+  #main { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:60px 20px 30px; }
+  #card { width:min(88vw,380px); min-height:46vh; border-radius:24px; padding:30px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    background:#fff; color:#2c1740; box-shadow:0 14px 40px rgba(0,0,0,.35); transition:transform .18s, opacity .18s; }
+  #card.flip { transform:rotateY(90deg); opacity:0; }
+  #cat { font-size:15px; font-weight:800; padding:5px 18px; border-radius:99px; margin-bottom:18px; }
+  #text { font-size:24px; font-weight:700; line-height:1.75; }
+  #next { margin-top:26px; background:#ffd75e; color:#3b1f4e; border:0; border-radius:14px; padding:15px 46px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  #next:active { transform:scale(.95); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(30,12,44,.93); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:340px; line-height:1.8; margin-bottom:20px; }
+  button.start { background:#ffd75e; color:#3b1f4e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud">الكروت المتلعبة: <span id="count">0</span></div>
+<div id="main">
+  <div id="card"><div id="cat"></div><div id="text"></div></div>
+  <button id="next">اللي بعده 👉</button>
+</div>
+<div id="overlay">
+  <h1>لمّة جماعية</h1>
+  <p>لعبة السهرات واللمّات! اجمعوا حوالين الموبايل، وكل واحد بالدور يسحب كارت: سؤال صراحة، تحدي، أو لعبة سرعة. هاتوا الضحك! 🎉</p>
+  <button class="start" id="start">يلا نبدأ</button>
+</div>
+<script>
+const DECK = [
+  ['صراحة 🤫', 'إيه أغرب حاجة حصلتلك في مواصلات؟', '#e05656'],
+  ['صراحة 🤫', 'لو كسبت مليون جنيه بكرة، أول حاجة هتعملها إيه؟', '#e05656'],
+  ['صراحة 🤫', 'إيه أكتر أكلة ممكن تاكلها كل يوم من غير زهق؟', '#e05656'],
+  ['صراحة 🤫', 'مين أول واحد بتكلمّه لما تزعل؟', '#e05656'],
+  ['صراحة 🤫', 'إيه أطرف كذبة كذبتها وانت صغير؟', '#e05656'],
+  ['صراحة 🤫', 'لو يوم كامل من غير موبايل، هتعمل إيه؟', '#e05656'],
+  ['صراحة 🤫', 'إيه أغرب حلم حلمته في حياتك؟', '#e05656'],
+  ['صراحة 🤫', 'لو ليك يوم تعمل فيه اللي انت عايزه من غير حساب، هتعمل إيه؟', '#e05656'],
+  ['صراحة 🤫', 'إيه عادة غريبة عندك محدش يعرفها؟', '#e05656'],
+  ['صراحة 🤫', 'أكتر موقف محرج حصلك قدام ناس كتير؟', '#e05656'],
+  ['تحدي 💪', 'غنّي مقطع من أغنية بصوت عالي دلوقتي!', '#42a5f5'],
+  ['تحدي 💪', 'اعمل ١٠ ضغط (أو حاول) قدام الكل!', '#42a5f5'],
+  ['تحدي 💪', 'قلد صوت حيوان لحد ما حد يخمّنه!', '#42a5f5'],
+  ['تحدي 💪', 'اتكلم بلهجة صعيدي دقيقة كاملة!', '#42a5f5'],
+  ['تحدي 💪', 'مثّل إعلان تلفزيوني عن أي حاجة قدامك!', '#42a5f5'],
+  ['تحدي 💪', 'اقعد على رجل واحدة ٣٠ ثانية من غير ما تقع!', '#42a5f5'],
+  ['تحدي 💪', 'قول أبجدية عربية بالعكس من ي ل ا!', '#42a5f5'],
+  ['تحدي 💪', 'اعمل أضحك وش تعرف تعمله وخلي حد يضحك!', '#42a5f5'],
+  ['تحدي 💪', 'ارقص ٢٠ ثانية من غير مزيكا!', '#42a5f5'],
+  ['تحدي 💪', 'قول لسانك مش لسانك: "خمس خيول خشخشوا خشب"', '#42a5f5'],
+  ['سرعة ⚡', 'كل واحد يقول اسم أكلة على حرف الباء — اللي يقف يخسر!', '#4caf50'],
+  ['سرعة ⚡', 'قول ٥ حاجات لونها أحمر في ١٠ ثواني!', '#4caf50'],
+  ['سرعة ⚡', 'قول ٥ أسماء ولاد على حرف الميم في ١٠ ثواني!', '#4caf50'],
+  ['سرعة ⚡', 'عدّ من ٢٠ لـ ١ بالعكس في أسرع وقت!', '#4caf50'],
+  ['سرعة ⚡', 'قول ٥ عواصم عربية في ١٥ ثانية!', '#4caf50'],
+  ['سرعة ⚡', 'قول ٥ أنواع فاكهة في ٨ ثواني!', '#4caf50'],
+  ['سرعة ⚡', 'قول ٥ فرق كورة مصرية في ١٠ ثواني!', '#4caf50'],
+  ['أتاري 🎮', 'لو حياتك فيلم سينما، هيبقى اسمه إيه؟', '#ab47bc'],
+  ['أتاري 🎮', 'لو حيوان بيمثّل شخصيتك، هيبقى إيه وليه؟', '#ab47bc'],
+  ['أتاري 🎮', 'لو تقدر تعيش في أي زمن، تختار أنهي زمن؟', '#ab47bc'],
+  ['أتاري 🎮', 'لو عندك قوة خارقة واحدة، هتختار إيه؟', '#ab47bc'],
+  ['أتاري 🎮', 'إيه أول حاجة بتعملها أول ما تصحى؟', '#ab47bc'],
+  ['أتاري 🎮', 'لو الموبايل بتاعك اتكلم، إيه أول حاجة هيقولها عليك؟', '#ab47bc'],
+  ['أتاري 🎮', 'إيه أكتر حاجة بتضحّكك مهما كان مودك؟', '#ab47bc'],
+];
+const card = document.getElementById('card'), cat = document.getElementById('cat'), text = document.getElementById('text');
+const countEl = document.getElementById('count');
+const overlay = document.getElementById('overlay');
+let count = +(localStorage.getItem('lamma_count')||0);
+countEl.textContent = count;
+let last = -1;
+function drawCard(){
+  card.classList.add('flip');
+  setTimeout(() => {
+    let i;
+    do { i = Math.floor(Math.random()*DECK.length); } while (i === last && DECK.length > 1);
+    last = i;
+    const [c, t, col] = DECK[i];
+    cat.textContent = c; cat.style.background = col; cat.style.color = '#fff';
+    text.textContent = t;
+    card.classList.remove('flip');
+  }, 190);
+}
+document.getElementById('next').addEventListener('click', () => {
+  count++; localStorage.setItem('lamma_count', count); countEl.textContent = count;
+  drawCard();
+});
+document.getElementById('start').addEventListener('click', () => { overlay.classList.add('hidden'); drawCard(); });
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); drawCard(); }
+</script>
+</body>
+</html>

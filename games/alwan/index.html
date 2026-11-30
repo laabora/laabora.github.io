@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ألوان | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1b1b2f; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  #hud { position:fixed; top:8px; right:12px; color:#fff; z-index:5; text-align:right; }
+  #score { font-size:28px; font-weight:800; }
+  #best { font-size:13px; opacity:.75; }
+  #status { position:fixed; top:14px; left:12px; color:#9ad; font-size:15px; z-index:5; }
+  #pads { position:fixed; inset:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:16px; padding:90px 24px 40px; align-content:center; }
+  .pad { border-radius:22px; opacity:.45; transition:opacity .12s, transform .12s; }
+  .pad.lit { opacity:1; transform:scale(1.03); }
+  #p0 { background:#e05656; } #p1 { background:#4caf50; } #p2 { background:#ffd75e; } #p3 { background:#42a5f5; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(15,15,32,.92); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#1b1b2f; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hud"><div id="score">0</div><div id="best">أحسن نتيجة: 0</div></div>
+<div id="status"></div>
+<div id="pads">
+  <div class="pad" id="p0"></div><div class="pad" id="p1"></div>
+  <div class="pad" id="p2"></div><div class="pad" id="p3"></div>
+</div>
+<div id="overlay">
+  <h1>ألوان</h1>
+  <p id="howto">الألوان بتنوّر في ترتيب معيّن وانت تكرّره بنفس الترتيب. كل جولة بتزيد لون جديد. لحد فين تقدر توصل؟</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const pads = [0,1,2,3].map(i => document.getElementById('p' + i));
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best'), statusEl = document.getElementById('status');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg');
+const startBtn = document.getElementById('start');
+const freqs = [261.6, 329.6, 392.0, 523.3];
+let audio = null;
+let best = +(localStorage.getItem('alwan_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+let seq = [], pos = 0, state = 'menu';
+function tone(i, dur){
+  try{
+    audio = audio || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freqs[i]; o.type = 'sine';
+    g.gain.setValueAtTime(0.15, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur/1000);
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur/1000);
+  }catch(e){}
+}
+function flash(i, dur){
+  pads[i].classList.add('lit'); tone(i, dur);
+  setTimeout(() => pads[i].classList.remove('lit'), dur - 60);
+}
+function playSeq(){
+  state = 'show'; statusEl.textContent = 'اتفرّج...';
+  pos = 0;
+  let t = 500;
+  seq.forEach(i => { setTimeout(() => flash(i, 380), t); t += 480; });
+  setTimeout(() => { state = 'input'; statusEl.textContent = 'دورك!'; }, t);
+}
+function nextRound(){
+  seq.push(Math.floor(Math.random()*4));
+  scoreEl.textContent = seq.length - 1;
+  playSeq();
+}
+pads.forEach((p, i) => p.addEventListener('pointerdown', () => {
+  if (state !== 'input') return;
+  flash(i, 300);
+  if (i === seq[pos]){
+    pos++;
+    if (pos === seq.length){
+      state = 'wait'; statusEl.textContent = 'صح! 👏';
+      setTimeout(nextRound, 700);
+    }
+  } else {
+    state = 'over';
+    const sc = seq.length - 1;
+    if (sc > best){ best = sc; localStorage.setItem('alwan_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; msg.textContent = 'رقم قياسي جديد! 🎉'; }
+    else msg.textContent = 'غلطت! وصلت لـ ' + sc;
+    statusEl.textContent = '';
+    startBtn.textContent = 'العب تاني';
+    overlay.classList.remove('hidden');
+  }
+}));
+startBtn.addEventListener('click', () => { seq = []; overlay.classList.add('hidden'); nextRound(); });
+if (location.search.includes('play=1')){ seq = []; overlay.classList.add('hidden'); nextRound(); }
+</script>
+</body>
+</html>
