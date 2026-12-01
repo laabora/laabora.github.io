@@ -44,7 +44,7 @@ function makeBalloon(){
     color: BCOLORS[Math.floor(Math.random()*BCOLORS.length)], bob: Math.random()*7 };
 }
 function reset(){
-  balloons = []; for (let i = 0; i < 6; i++) balloons.push(makeBalloon());
+  balloons = []; for (let i = 0; i < 6; i++){ const b = makeBalloon(); b.x = 40 + Math.random()*(W - 80); balloons.push(b); }
   shots = []; pops = []; score = 0; ammo = 12;
   wind = (Math.random() - 0.5) * 0.12;
   scoreEl.textContent = '0'; ballsEl.textContent = '⚫ ١٢';
