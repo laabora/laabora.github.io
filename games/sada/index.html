@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>صدى الألوان | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#141426;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(14,14,28,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#9aa8ff}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#141426;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="best">أحسن: 0</span><span id="lvl">المستوى: 0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>صدى الألوان</h1>
+ <p>افتكر ترتيب الألوان اللي بتنوّر وكرره بنفس الترتيب! كل مستوى بيزيد لون. غلطة واحدة بتنهي اللعبة.</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const lvlEl = document.getElementById('lvl'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const DIM = ['#7a2f2f','#7a6a20','#2f5a7a','#2f7a44'];
+const LIT = ['#ff5a5a','#ffd75e','#5ac8ff','#7ee081'];
+let W, H, dpr;
+let seq = [], inputIdx = 0, state = 'idle', lit = [-1, 0], playing = false;
+let best = +(localStorage.getItem('sada_best')||0);
+bestEl.textContent = 'أحسن: ' + best;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function padRect(p){
+  const size = Math.min(W, H*0.6) * 0.42, gap = 18;
+  const x0 = W/2 - size - gap/2, y0 = H/2 - size - gap/2;
+  return { x: x0 + (p%2)*(size+gap), y: y0 + Math.floor(p/2)*(size+gap), s: size };
+}
+function flash(p, dur){
+  lit = [p, Date.now() + dur];
+  setTimeout(function(){ if (lit[0] === p) lit = [-1, 0]; }, dur);
+}
+function playSeq(){
+  state = 'show';
+  seq.forEach(function(p, i){
+    setTimeout(function(){ flash(p, 380); }, 200 + i*560);
+  });
+  setTimeout(function(){ state = 'input'; inputIdx = 0; }, 200 + seq.length*560);
+}
+function gameOver(){
+  state = 'over'; playing = false;
+  const score = seq.length - 1;
+  if (score > best){ best = score; localStorage.setItem('sada_best', best); bestEl.textContent = 'أحسن: ' + best; }
+  msg.textContent = 'غلطت! وصلت للمستوى ' + score;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+c.addEventListener('pointerdown', function(e){
+  if (!playing || state !== 'input') return;
+  for (let p = 0; p < 4; p++){
+    const r = padRect(p);
+    if (e.clientX >= r.x && e.clientX <= r.x + r.s && e.clientY >= r.y && e.clientY <= r.y + r.s){
+      flash(p, 300);
+      if (p === seq[inputIdx]){
+        inputIdx++;
+        if (inputIdx >= seq.length){
+          state = 'show';
+          lvlEl.textContent = 'المستوى: ' + seq.length;
+          setTimeout(function(){ seq.push(Math.floor(Math.random()*4)); playSeq(); }, 800);
+        }
+      } else gameOver();
+      return;
+    }
+  }
+});
+function draw(){
+  x.fillStyle = '#141426'; x.fillRect(0, 0, W, H);
+  for (let p = 0; p < 4; p++){
+    const r = padRect(p);
+    x.fillStyle = (lit[0] === p) ? LIT[p] : DIM[p];
+    x.beginPath(); x.roundRect(r.x, r.y, r.s, r.s, 16); x.fill();
+  }
+  x.fillStyle = '#9aa8ff';
+  x.font = '700 17px Tajawal, sans-serif'; x.textAlign = 'center';
+  if (playing) x.fillText(state === 'show' ? 'اتفرّج...' : 'دورك!', W/2, H/2 + Math.min(W, H*0.6)*0.42 + 50);
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  playing = true; state = 'show';
+  seq = [Math.floor(Math.random()*4)];
+  lvlEl.textContent = 'المستوى: 0';
+  playSeq();
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

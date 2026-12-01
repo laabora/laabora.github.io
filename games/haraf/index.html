@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>اصطاد الحروف | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#17301f;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(12,26,16,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#8be09a}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#17301f;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="lives">❤️❤️❤️</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>اصطاد الحروف</h1>
+ <p>حرّك السلة واصطاد الحروف بالترتيب عشان تكوّن الكلمة! الحرف الغلط بيخصم قلب. كم كلمة هتكمّل؟</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const WORDS = ['تفاحة','عصفور','ليمون','سمكة','قمر','شمس','نجمة','وردة','كورة','قطة','كتاب','باب','فيل','جمل','عسل','برتقال'];
+const LETTERS = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('');
+let W, H, dpr;
+let falling = [], basketX, word, prog, lives, score, playing = false, spawnTimer = null, speed;
+let best = +(localStorage.getItem('haraf_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); basketX = W/2; }
+addEventListener('resize', resize); resize();
+function newWord(){ word = WORDS[Math.floor(Math.random()*WORDS.length)]; prog = 0; }
+function updateLives(){ livesEl.textContent = '❤️'.repeat(Math.max(lives,0)) || '💔'; }
+function reset(){
+  falling = []; lives = 3; score = 0; speed = 2.2;
+  scoreEl.textContent = '0'; updateLives(); newWord();
+}
+function spawn(){
+  if (!playing) return;
+  let ch;
+  if (Math.random() < 0.55) ch = word[prog];
+  else ch = LETTERS[Math.floor(Math.random()*LETTERS.length)];
+  falling.push({ ch: ch, x: 30 + Math.random()*(W-60), y: -30, vy: speed + Math.random()*1.2 });
+}
+function step(){
+  if (!playing) return;
+  const by = H - 80;
+  for (let i = falling.length - 1; i >= 0; i--){
+    const f = falling[i];
+    f.y += f.vy;
+    if (Math.abs(f.x - basketX) < 55 && Math.abs(f.y - by) < 26){
+      falling.splice(i, 1);
+      if (f.ch === word[prog]){
+        prog++; score += 5; scoreEl.textContent = score;
+        if (prog >= word.length){ score += 20; scoreEl.textContent = score; speed += 0.25; newWord(); }
+      } else { lives--; updateLives(); if (lives <= 0) gameOver(); }
+    } else if (f.y > H + 30) falling.splice(i, 1);
+  }
+}
+function gameOver(){
+  playing = false;
+  clearInterval(spawnTimer);
+  if (score > best){ best = score; localStorage.setItem('haraf_best', best); }
+  msg.textContent = 'خلصت اللعبة! نتيجتك: ' + score + ' — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+c.addEventListener('pointerdown', function(e){ basketX = e.clientX; });
+c.addEventListener('pointermove', function(e){ if (e.buttons || e.pointerType === 'touch') basketX = e.clientX; });
+function draw(){
+  x.fillStyle = '#17301f'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 30px Tajawal, sans-serif';
+  const bw = 46, total = word.length * bw;
+  for (let i = 0; i < word.length; i++){
+    const bx = W/2 + total/2 - i*bw - bw/2, byy = 70;
+    x.fillStyle = i < prog ? '#8be09a' : '#244a30';
+    x.beginPath(); x.roundRect(bx - 19, byy - 24, 38, 48, 8); x.fill();
+    x.fillStyle = '#0d2013';
+    x.fillText(word[i], bx, byy + 2);
+  }
+  for (const f of falling){
+    x.fillStyle = '#f4f7f0';
+    x.beginPath(); x.arc(f.x, f.y, 22, 0, 7); x.fill();
+    x.fillStyle = '#17301f';
+    x.font = '700 26px Tajawal, sans-serif';
+    x.fillText(f.ch, f.x, f.y + 2);
+  }
+  const by = H - 80;
+  x.fillStyle = '#8b5a2b';
+  x.beginPath(); x.roundRect(basketX - 55, by - 10, 110, 34, 10); x.fill();
+  x.fillStyle = '#6d4520';
+  x.beginPath(); x.roundRect(basketX - 55, by - 10, 110, 8, 4); x.fill();
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  clearInterval(spawnTimer);
+  playing = true; reset();
+  spawnTimer = setInterval(spawn, 850);
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

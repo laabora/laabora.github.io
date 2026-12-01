@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>الحلواني | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#2b1a33;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(30,15,38,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#ffb3d9}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ button{background:#ffd75e;color:#2b1a33;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="best">أحسن نتيجة: 0</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>الحلواني</h1>
+ <p>بدّل حبتين حلوى جنب بعض عشان تعمل ٣ أو أكتر من نفس النوع في صف أو عمود. كل تفجير بيكسبك نقاط!</p>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn');
+const EMO = ['\u{1F36C}','\u{1F36D}','\u{1F9C1}','\u{1F369}','\u{1F36A}'];
+const N = 8;
+let W, H, dpr, cell, ox, oy;
+let grid = [], sel = null, score = 0, playing = false;
+let best = +(localStorage.getItem('halawani_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); cell = Math.min(W, H*0.78)/N; ox = (W - cell*N)/2; oy = (H - cell*N)/2; }
+addEventListener('resize', resize); resize();
+function mk(){ return Math.floor(Math.random()*EMO.length); }
+function reset(){
+  grid = [];
+  for (let r = 0; r < N; r++){
+    const row = [];
+    for (let cc = 0; cc < N; cc++){
+      let v;
+      do { v = mk(); } while ((cc >= 2 && row[cc-1] === v && row[cc-2] === v) || (r >= 2 && grid[r-1][cc] === v && grid[r-2][cc] === v));
+      row.push(v);
+    }
+    grid.push(row);
+  }
+  score = 0; sel = null;
+  scoreEl.textContent = '0';
+}
+function findMatches(){
+  const hit = [];
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N-2; cc++)
+    if (grid[r][cc] >= 0 && grid[r][cc] === grid[r][cc+1] && grid[r][cc] === grid[r][cc+2])
+      for (let k = 0; k < 3; k++) hit.push([r, cc+k]);
+  for (let cc = 0; cc < N; cc++) for (let r = 0; r < N-2; r++)
+    if (grid[r][cc] >= 0 && grid[r][cc] === grid[r+1][cc] && grid[r][cc] === grid[r+2][cc])
+      for (let k = 0; k < 3; k++) hit.push([r+k, cc]);
+  return hit;
+}
+function resolve(){
+  let mult = 1, any = false;
+  for (let guard = 0; guard < 30; guard++){
+    const hit = findMatches();
+    if (!hit.length) break;
+    any = true;
+    const seen = {};
+    let n = 0;
+    for (const h of hit){ const k = h[0]+','+h[1]; if (!seen[k]){ seen[k] = 1; n++; grid[h[0]][h[1]] = -1; } }
+    score += n * 10 * mult; mult++;
+    for (let cc = 0; cc < N; cc++){
+      let write = N-1;
+      for (let r = N-1; r >= 0; r--) if (grid[r][cc] >= 0){ grid[write][cc] = grid[r][cc]; if (write !== r) grid[r][cc] = -1; write--; }
+      for (let r = write; r >= 0; r--) grid[r][cc] = mk();
+    }
+  }
+  if (any){
+    scoreEl.textContent = score;
+    if (score > best){ best = score; localStorage.setItem('halawani_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  }
+  return any;
+}
+c.addEventListener('pointerdown', function(e){
+  if (!playing) return;
+  const cc = Math.floor((e.clientX - ox) / cell), r = Math.floor((e.clientY - oy) / cell);
+  if (r < 0 || r >= N || cc < 0 || cc >= N) return;
+  if (!sel){ sel = [r, cc]; return; }
+  const dr = Math.abs(sel[0]-r), dc = Math.abs(sel[1]-cc);
+  if (dr + dc === 1){
+    const t = grid[sel[0]][sel[1]]; grid[sel[0]][sel[1]] = grid[r][cc]; grid[r][cc] = t;
+    const ok = resolve();
+    if (!ok){ const t2 = grid[sel[0]][sel[1]]; grid[sel[0]][sel[1]] = grid[r][cc]; grid[r][cc] = t2; }
+    sel = null;
+  } else if (dr === 0 && dc === 0){ sel = null; }
+  else sel = [r, cc];
+});
+function draw(){
+  x.fillStyle = '#2b1a33'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = Math.floor(cell*0.55) + 'px serif';
+  for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++){
+    const px = ox + cc*cell, py = oy + r*cell;
+    x.fillStyle = (r+cc)%2 ? '#3a2444' : '#442b50';
+    x.beginPath(); x.roundRect(px+2, py+2, cell-4, cell-4, 8); x.fill();
+    if (grid[r][cc] >= 0) x.fillText(EMO[grid[r][cc]], px + cell/2, py + cell/2 + 2);
+    if (sel && sel[0] === r && sel[1] === cc){
+      x.strokeStyle = '#ffd75e'; x.lineWidth = 3;
+      x.beginPath(); x.roundRect(px+2, py+2, cell-4, cell-4, 8); x.stroke();
+    }
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){ overlay.style.display = 'none'; playing = true; reset(); }
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

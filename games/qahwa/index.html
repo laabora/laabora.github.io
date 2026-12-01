@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>صبّ القهوة | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#241812;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(26,17,11,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#e0b07f}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#241812;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="lives">❤️❤️❤️</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>صبّ القهوة</h1>
+ <p>دوس واستمر عشان تصب، وارفع إيدك لما الفنجان يوصل للمنطقة الخضرا! قليل أو طايح على الترابيزة يخصم قلب.</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+let W, H, dpr;
+let level = 0, zmin, zmax, holding = false, lives, pours, pourSpeed, playing = false;
+let best = +(localStorage.getItem('qahwa_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function updateLives(){ livesEl.textContent = '❤️'.repeat(Math.max(lives,0)) || '💔'; }
+function newZone(){
+  const w = Math.max(0.2 - pours*0.012, 0.07);
+  const start = 0.45 + Math.random()*(0.85 - w - 0.45);
+  zmin = start; zmax = start + w;
+}
+function reset(){ level = 0; lives = 3; pours = 0; pourSpeed = 0.0075; scoreEl.textContent = '0'; updateLives(); newZone(); }
+function cupGeo(){ const cw = 130, ch = 190; return { cx: W/2, top: H*0.52, w: cw, h: ch }; }
+function evaluate(){
+  if (!holding) return;
+  holding = false;
+  if (level >= zmin && level <= zmax){
+    pours++; scoreEl.textContent = pours;
+    pourSpeed += 0.0006;
+    level = 0; newZone();
+  } else {
+    lives--; updateLives(); level = 0;
+    if (lives <= 0){ gameOver(); return; }
+  }
+}
+function gameOver(){
+  playing = false;
+  if (pours > best){ best = pours; localStorage.setItem('qahwa_best', best); }
+  msg.textContent = 'خلصت اللعبة! صبيت ' + pours + ' فنجان صح — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+c.addEventListener('pointerdown', function(){ if (playing && level === 0 || playing) holding = true; });
+addEventListener('pointerup', evaluate);
+function step(){
+  if (!playing || !holding) return;
+  level += pourSpeed;
+  if (level >= 1){ level = 1; evaluate(); }
+}
+function draw(){
+  x.fillStyle = '#241812'; x.fillRect(0, 0, W, H);
+  const g = cupGeo();
+  x.fillStyle = '#3a2a1e';
+  x.fillRect(0, g.top + g.h, W, H - g.top - g.h);
+  if (holding && level < 1){
+    x.fillStyle = '#8b5a2b';
+    x.fillRect(g.cx - 4, g.top - 150, 8, 150 + 4);
+  }
+  x.fillStyle = '#5a4632';
+  x.beginPath(); x.roundRect(g.cx - 26, g.top - 178, 52, 34, 8); x.fill();
+  x.strokeStyle = '#d8cfc2'; x.lineWidth = 5;
+  x.beginPath(); x.roundRect(g.cx - g.w/2, g.top, g.w, g.h, 12); x.stroke();
+  x.beginPath(); x.arc(g.cx + g.w/2 + 18, g.top + g.h/2, 26, 0, 7); x.stroke();
+  const yAt = function(f){ return g.top + g.h * (1 - f); };
+  x.fillStyle = 'rgba(122,224,129,.25)';
+  x.fillRect(g.cx - g.w/2, yAt(zmax), g.w, yAt(zmin) - yAt(zmax));
+  x.strokeStyle = '#7ee081'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(g.cx - g.w/2 - 8, yAt(zmin)); x.lineTo(g.cx + g.w/2 + 8, yAt(zmin)); x.stroke();
+  x.beginPath(); x.moveTo(g.cx - g.w/2 - 8, yAt(zmax)); x.lineTo(g.cx + g.w/2 + 8, yAt(zmax)); x.stroke();
+  if (level > 0){
+    x.fillStyle = '#8b5a2b';
+    const fy = yAt(level);
+    x.beginPath(); x.roundRect(g.cx - g.w/2 + 4, fy, g.w - 8, g.top + g.h - fy - 4, [0,0,10,10]); x.fill();
+  }
+  x.fillStyle = '#d8cfc2';
+  x.font = '700 16px Tajawal, sans-serif'; x.textAlign = 'center';
+  x.fillText(holding ? 'بصب...' : 'دوس واستمر', g.cx, g.top - 200);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){ overlay.style.display = 'none'; playing = true; reset(); }
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
