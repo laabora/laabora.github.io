@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>الدومينو | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; background:#1b3a4b; overflow:hidden; font-family:'Segoe UI',Tahoma,sans-serif; touch-action:manipulation; user-select:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:8px; right:12px; left:12px; color:#fff; z-index:5; display:flex; justify-content:space-between; font-size:15px; font-weight:700; }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(10,28,38,.94); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:42px; margin-bottom:8px; }
+  #overlay p { font-size:16px; opacity:.9; max-width:340px; line-height:1.7; margin-bottom:20px; }
+  #msg { min-height:30px; font-size:22px; font-weight:700; color:#ffd75e; margin-bottom:14px; }
+  button { background:#ffd75e; color:#1b3a4b; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  button:active { transform:scale(.95); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="me">انت: ٧</span><span id="st"></span><span id="cpu">الكمبيوتر: ٧</span></div>
+<div id="overlay">
+  <h1>الدومينو</h1>
+  <p id="howto">العب دومينو ضد الكمبيوتر! دوس على قطعة من صفك اللي تحت عشان تحطها في الطرف اللي ليه نفس الرقم. اللي يخلص قطعه الأول يكسب. لو مفيش قطعة تنفع دوس "عدّي".</p>
+  <div id="msg"></div>
+  <button id="start">ابدأ</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const meEl = document.getElementById('me'), cpuEl = document.getElementById('cpu'), stEl = document.getElementById('st');
+const overlay = document.getElementById('overlay'), msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+let W, H, dpr;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+let hand, cpuHand, board, turn, playing = false, wins = +(localStorage.getItem('domino_wins')||0), passRect = null, handRects = [];
+const PIPS = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+function deal(){
+  const tiles = [];
+  for (let i = 0; i <= 6; i++) for (let j = i; j <= 6; j++) tiles.push([i, j]);
+  for (let i = tiles.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [tiles[i],tiles[j]] = [tiles[j],tiles[i]]; }
+  hand = tiles.slice(0,7); cpuHand = tiles.slice(7,14);
+  board = [];
+  const start = tiles.slice(14).find(t => t[0] === t[1]) || tiles[14];
+  board.push(start);
+  hand = hand.filter(t => t !== start); cpuHand = cpuHand.filter(t => t !== start);
+  turn = 'me';
+  updateHud();
+}
+function ends(){ return [board[0][0], board[board.length-1][1]]; }
+function canPlay(t, e){ return t[0] === e || t[1] === e; }
+function anyPlay(h){ const [l, r] = ends(); return h.some(t => canPlay(t, l) || canPlay(t, r)); }
+function updateHud(){ meEl.textContent = 'انت: ' + hand.length; cpuEl.textContent = 'الكمبيوتر: ' + cpuHand.length; stEl.textContent = turn === 'me' ? 'دورك' : 'دور الكمبيوتر...'; }
+function playTile(t, side){
+  const [l, r] = ends();
+  if (side === 'left'){
+    if (t[1] === l) board.unshift(t); else board.unshift([t[1], t[0]]);
+  } else {
+    if (t[0] === r) board.push(t); else board.push([t[1], t[0]]);
+  }
+}
+c.addEventListener('pointerdown', e => {
+  if (!playing || turn !== 'me') return;
+  if (passRect && e.clientX > passRect.x && e.clientX < passRect.x + passRect.w && e.clientY > passRect.y && e.clientY < passRect.y + passRect.h){
+    if (!anyPlay(hand)){ turn = 'cpu'; updateHud(); setTimeout(cpuMove, 700); }
+    return;
+  }
+  for (let i = 0; i < handRects.length; i++){
+    const r = handRects[i];
+    if (e.clientX > r.x && e.clientX < r.x + r.w && e.clientY > r.y && e.clientY < r.y + r.h){
+      const t = hand[i];
+      const [l, rr] = ends();
+      if (canPlay(t, l) && canPlay(t, rr) && l !== rr){
+        hand.splice(i,1);
+        if (e.clientX < W/2) playTile(t, 'left'); else playTile(t, 'right');
+      } else if (canPlay(t, l)) { hand.splice(i,1); playTile(t, 'left'); }
+      else if (canPlay(t, rr)) { hand.splice(i,1); playTile(t, 'right'); }
+      else return;
+      updateHud(); checkEnd();
+      if (playing){ turn = 'cpu'; updateHud(); setTimeout(cpuMove, 700); }
+      return;
+    }
+  }
+});
+function cpuMove(){
+  if (!playing) return;
+  const [l, r] = ends();
+  let idx = cpuHand.findIndex(t => canPlay(t, l) || canPlay(t, r));
+  if (idx >= 0){
+    const t = cpuHand.splice(idx,1)[0];
+    if (canPlay(t, l)) playTile(t, 'left'); else playTile(t, 'right');
+    checkEnd();
+  }
+  if (playing){ turn = 'me'; updateHud(); }
+}
+function checkEnd(){
+  if (hand.length === 0 || cpuHand.length === 0){
+    playing = false;
+    const iWon = hand.length === 0;
+    if (iWon){ wins++; localStorage.setItem('domino_wins', wins); }
+    msg.textContent = iWon ? 'كسبت الجيم! 🏆 (' + wins + ' فوز)' : 'الكمبيوتر كسب! حاول تاني 😅';
+    startBtn.textContent = 'العب تاني';
+    overlay.classList.remove('hidden');
+  }
+}
+function drawTile(t, px, py, vert){
+  const w = vert ? 34 : 68, h = vert ? 68 : 34;
+  x.fillStyle = '#f8f5e9';
+  x.beginPath(); x.roundRect(px, py, w, h, 6); x.fill();
+  x.strokeStyle = '#333'; x.lineWidth = 2; x.stroke();
+  x.font = vert ? '18px serif' : '22px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#222';
+  if (vert){
+    x.fillText(PIPS[t[0]], px + w/2, py + h/4);
+    x.fillText(PIPS[t[1]], px + w/2, py + 3*h/4);
+  } else {
+    x.fillText(PIPS[t[0]], px + w/4, py + h/2);
+    x.fillText(PIPS[t[1]], px + 3*w/4, py + h/2);
+  }
+  x.textBaseline = 'alphabetic';
+}
+function draw(){
+  x.fillStyle = '#1b3a4b'; x.fillRect(0,0,W,H);
+  x.fillStyle = '#24485c'; x.fillRect(0, H*0.3, W, H*0.4);
+  const n = board.length;
+  const perRow = Math.max(Math.floor((W - 20) / 40), 5);
+  board.forEach((t, i) => {
+    const row = Math.floor(i / perRow), col = i % perRow;
+    const rowLen = Math.min(perRow, n - row*perRow);
+    const startX = W/2 - rowLen*19;
+    drawTile(t, startX + col*38, H*0.34 + row*44, true);
+  });
+  const [l, r] = ends();
+  x.font = 'bold 16px Tahoma'; x.textAlign = 'center'; x.fillStyle = '#ffd75e';
+  x.fillText('الطرفين: ' + l + ' و ' + r, W/2, H*0.28);
+  handRects = [];
+  const hw = 44, gap = 6, totalW = hand.length * (hw + gap);
+  hand.forEach((t, i) => {
+    const px = W/2 - totalW/2 + i * (hw + gap), py = H*0.82;
+    drawTile(t, px, py, true);
+    handRects.push({ x: px, y: py, w: hw, h: 68 });
+  });
+  passRect = null;
+  if (turn === 'me' && !anyPlay(hand)){
+    passRect = { x: W/2 - 60, y: H*0.72, w: 120, h: 40 };
+    x.fillStyle = '#e63946';
+    x.beginPath(); x.roundRect(passRect.x, passRect.y, passRect.w, passRect.h, 10); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 18px Tahoma'; x.textAlign = 'center';
+    x.fillText('عدّي 🚫', W/2, passRect.y + 26);
+  }
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '13px Tahoma';
+  x.fillText('الكمبيوتر معاه ' + cpuHand.length + ' قطعة', W/2, H*0.12);
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+startBtn.addEventListener('click', () => { overlay.classList.add('hidden'); playing = true; deal(); });
+if (location.search.includes('play=1')){ overlay.classList.add('hidden'); playing = true; deal(); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
