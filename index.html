@@ -61,21 +61,36 @@
   .feat { display:grid; grid-template-columns:repeat(2,1fr); gap:18px 12px; margin-bottom:8px; }
   .feat .game { text-align:center; }
   #installbtn { display:none; margin-top:14px; padding:11px 28px; border-radius:14px; border:0; background:var(--ink); color:#fff; font-size:16px; font-weight:700; cursor:pointer; font-family:inherit; }
+  html.dark body { --page:#17181c; --card:#24252c; --ink:#e9e7e4; --ink2:#a9a7ab; --hair:#35363d; }
+  #darkbtn { position:absolute; top:18px; inset-inline-start:18px; background:var(--card); border:1px solid var(--hair); border-radius:12px; font-size:19px; padding:8px 12px; cursor:pointer; }
+  #randbtn { margin-top:12px; padding:11px 28px; border-radius:14px; border:1px solid var(--hair); background:var(--card); color:var(--ink); font-size:16px; font-weight:700; cursor:pointer; font-family:inherit; }
+  #challenge { margin:22px 0 0; background:var(--card); border:1px solid var(--hair); border-radius:16px; padding:14px 18px; font-size:15px; font-weight:600; text-align:center; }
+  #challenge a { color:var(--teal); }
+  .flink { color:var(--ink2); }
+  <!-- similar-batch2 -->
   footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:40px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="site">
+  <header class="site" style="position:relative">
+    <button id="darkbtn" title="الوضع الليلي">🌙</button>
     <img class="logo" src="/img/logo.png" alt="شعار LAABORA">
     <h1>LAABORA</h1>
     <p class="tag">٨٣ لعبة عربية مجانية</p>
     <p class="intro">ألعاب عربية لكل العيلة. العب على طول من المتصفح، أو نزّل اللعبة على موبايلك الأندرويد.</p>
       <button id="installbtn">نزّل التطبيق على موبايلك</button>
+    <button id="randbtn">🎲 لعبة عشوائية</button>
   </header>
 
   <main>
-  <h2 class="section">لعبة اليوم</h2>
+  <div id="challenge"></div>
+    <div id="continue-sec" style="display:none">
+      <h2 class="section">كمّل اللعب</h2>
+      <p class="sub">آخر ألعاب لعبتها</p>
+      <div class="grid" id="continue-row"></div>
+    </div>
+    <h2 class="section">لعبة اليوم</h2>
     <p class="sub">لعبة جديدة كل يوم</p>
     <div class="feat"><div class="game" id="gotd"><a class="cover" href="game/madfaa/"><img class="thumb" src="img/madfaa.jpg" alt="مدفع البالونات"><h3>مدفع البالونات</h3></a></div></div>
     <h2 class="section">أحدث الألعاب</h2>
@@ -98,6 +113,7 @@
         <button class="chip" data-cat="kids">أطفال</button>
         <button class="chip" data-cat="brain">ذكاء</button>
         <button class="chip" data-cat="group">جماعية</button>
+        <button class="chip" data-cat="pop">الأكثر لعبًا</button>
       </div>
     </div>
     <div class="grid" id="all-games">
@@ -366,7 +382,7 @@
     </div>
   </main>
 
-  <footer>LAABORA، ٢٠٢٦. ألعاب جديدة بتتضاف هنا أول بأول.</footer>
+  <footer>LAABORA، ٢٠٢٦. ألعاب جديدة بتتضاف هنا أول بأول.<br><a class="flink" href="/parents/">لأولياء الأمور</a></footer>
 </div>
 <script>
 if ('serviceWorker' in navigator) {
