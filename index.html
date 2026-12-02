@@ -74,8 +74,13 @@
   #chansec a { display:inline-block; margin-top:10px; background:#1faa55; color:#fff; padding:10px 26px; border-radius:12px; font-weight:700; text-decoration:none; }
   .flink { color:var(--ink2); }
   <!-- similar-batch2 -->
+  .shop-item { display:inline-flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--hair); border-radius:14px; padding:10px 14px; margin:4px; font-size:14px; }
+  .shop-item .demo { width:22px; height:22px; border-radius:50%; display:inline-block; }
+  .shop-item button { border:1px solid var(--hair); background:var(--page); color:var(--ink); border-radius:10px; padding:6px 14px; font-family:inherit; font-weight:700; cursor:pointer; }
+  #shop-msg { text-align:center; font-size:14px; color:var(--teal); font-weight:700; margin-top:8px; min-height:20px; }
   footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:40px; }
 </style>
+<link rel="stylesheet" href="/css/skins.css">
 </head>
 <body>
 <div class="wrap">
@@ -419,7 +424,11 @@
     </div>
   </main>
 
-    <div id="chansec">
+    <h2 class="section">المتجر 🛒</h2>
+  <p class="sub">اشتري ثيمات وإطارات بقروشك</p>
+  <div id="shop-row"></div>
+  <div id="shop-msg"></div>
+  <div id="chansec">
     📢 قناة الواتساب لأخبار الألعاب الجديدة — قريبًا
     <!-- CHANNEL_URL: حط لينك القناة هنا لما يجهز -->
   </div>
@@ -432,6 +441,7 @@ if ('serviceWorker' in navigator) {
 </script>
 <script>window.GAMES = [{"id": "rally3d", "name": "رالي مصر 3D"}, {"id": "timsah", "name": "أسنان التمساح"}, {"id": "kobari", "name": "الكوبري"}, {"id": "amn", "name": "أمن المطار"}, {"id": "mahshi", "name": "المحشي"}, {"id": "nemra", "name": "النمرة"}, {"id": "foaqea", "name": "فقاعات المدفع"}, {"id": "halawani", "name": "الحلواني"}, {"id": "haraf", "name": "اصطاد الحروف"}, {"id": "qahwa", "name": "صبّ القهوة"}, {"id": "sada", "name": "صدى الألوان"}, {"id": "sakakin", "name": "رمي السكاكين"}, {"id": "daera", "name": "الدائرة الملونة"}, {"id": "masoura", "name": "وصّل المواسير"}, {"id": "domino", "name": "الدومينو"}, {"id": "madfaa", "name": "مدفع البالونات"}, {"id": "hattab", "name": "الحطّاب"}, {"id": "qawarib", "name": "سباق القوارب"}, {"id": "koshary", "name": "صانع الكشري"}, {"id": "maghnatees", "name": "صيد بالمغناطيس"}, {"id": "furn", "name": "فرن البلدي"}, {"id": "fakkak", "name": "فك الكود"}, {"id": "sahm", "name": "رمي السهام"}, {"id": "hajin", "name": "سباق الهجن"}, {"id": "batt", "name": "صيد البط"}, {"id": "gawhara", "name": "منجم الجواهر"}, {"id": "mayya", "name": "صبّ المية"}, {"id": "hawaki", "name": "هوكي الطاولة"}, {"id": "qitar", "name": "قطار السكة"}, {"id": "halawa", "name": "حلوى بلدي"}, {"id": "tawseel", "name": "عامل التوصيل"}, {"id": "shadd", "name": "شد الحبل"}, {"id": "salla", "name": "سلة المحترفين"}, {"id": "damag", "name": "دمج الفاكهة"}, {"id": "salam", "name": "سلم وثعبان"}, {"id": "hagar", "name": "حجر ورقة مقص"}, {"id": "zigzag", "name": "زجزاج"}, {"id": "koraa", "name": "كورة الألوان"}, {"id": "mawgif", "name": "موقف العربيات"}, {"id": "kalimat", "name": "كوّن كلمات"}, {"id": "karta", "name": "أعلى ولا أقل"}, {"id": "piano", "name": "بلاط البيانو"}, {"id": "akwab", "name": "فين الكورة؟"}, {"id": "slide", "name": "اللوحة المنزلقة"}, {"id": "bawling", "name": "بولينج"}, {"id": "qamar", "name": "هبوط على القمر"}, {"id": "taba", "name": "طابة وحيطة"}, {"id": "edrab", "name": "اضرب واكسب"}, {"id": "arbaa", "name": "٤ تكسب"}, {"id": "alwan", "name": "ألوان"}, {"id": "algham", "name": "كنز الألغام"}, {"id": "sarie", "name": "سباق السرعة"}, {"id": "rally", "name": "رالي الصحراء"}, {"id": "hamy", "name": "حامي القاعدة"}, {"id": "dababat", "name": "دبابات التدريب"}, {"id": "banna", "name": "بنّاء البلوكات"}, {"id": "habl", "name": "القفز بالحبل"}, {"id": "fadai", "name": "انقذ الفضائي"}, {"id": "golf", "name": "ميني جولف"}, {"id": "hares", "name": "حارس المرمى"}, {"id": "kanz", "name": "الكنز الغارق"}, {"id": "qaws", "name": "القوس والبالون"}, {"id": "mataha", "name": "المتاهة"}, {"id": "bayd", "name": "البيض والسلة"}, {"id": "tareeq", "name": "عبور الطريق"}, {"id": "mukaab", "name": "مكعب القفز"}, {"id": "sayyad", "name": "صياد السمك"}, {"id": "qafiz", "name": "قافز المنصات"}, {"id": "mukabbat", "name": "سقوط المكعبات"}, {"id": "balloonat", "name": "صيد البالونات"}, {"id": "qatta", "name": "قطّع الفاكهة"}, {"id": "lamma", "name": "لمّة جماعية"}, {"id": "ghorfa", "name": "الغرفة المقفولة"}, {"id": "fakkar", "name": "فكّر بسرعة"}, {"id": "toto", "name": "توتو لاند"}, {"id": "bubbles2", "name": "لعبة الفقاعات"}, {"id": "mazraa", "name": "مزرعتي الصغيرة"}, {"id": "borg", "name": "بُرج"}, {"id": "orbit", "name": "قفزة النجمة"}, {"id": "egri", "name": "اجري واقفز"}, {"id": "sanabel", "name": "الثعبان"}, {"id": "lughbat", "name": "2048"}, {"id": "zakira", "name": "لعبة الذاكرة"}, {"id": "tobb", "name": "كسر الطوب"}, {"id": "sayarat", "name": "سباق التفادي"}, {"id": "tayara", "name": "الطيارة"}, {"id": "fakaha", "name": "صيد الفاكهة"}, {"id": "xo", "name": "إكس-أو"}, {"id": "fadaa", "name": "حارس الفضاء"}];</script>
 <script src="/js/coins.js"></script>
+<script src="/js/shop.js"></script>
 <script src="/js/home.js"></script>
 </body>
 </html>

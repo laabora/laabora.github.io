@@ -1,3 +1,5 @@
+var _sk = localStorage.getItem('skin'); if (_sk) document.documentElement.dataset.skin = _sk;
+var _fr = localStorage.getItem('frame'); if (_fr) document.documentElement.dataset.frame = _fr;
 window.COINS = (function(){
   var KEY = 'coins_total';
   function get(){ return +localStorage.getItem(KEY) || 0; }

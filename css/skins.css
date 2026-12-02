@@ -1,0 +1,6 @@
+html[data-skin=nili] body { --page:#eef6f7; --card:#ffffff; --ink:#173a3f; --ink2:#4d6a70; --hair:#d3e4e6; --teal:#2a9d8f; }
+html[data-skin=sahrawi] body { --page:#f8f1e3; --card:#ffffff; --ink:#4a2f12; --ink2:#7d5c33; --hair:#ecdcc0; --teal:#d98e32; }
+html[data-skin=lailaki] body { --page:#f5f0fa; --card:#ffffff; --ink:#33194d; --ink2:#614a7d; --hair:#e4d8f0; --teal:#8a4ad6; }
+html[data-skin=neon] body { --page:#0f1220; --card:#1a1e33; --ink:#e8ecff; --ink2:#9aa3c7; --hair:#2b3052; --teal:#39d0d8; }
+html[data-frame=gold] .game img { border:3px solid #ffd75e; }
+html[data-frame=teal] .game img { border:3px solid var(--teal); }
