@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>أمن المطار | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#1a2333;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:manipulation;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(16,22,34,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#8fc6ff}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#1a2333;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="lives">❤️❤️❤️</span><span id="time">٦٠</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>أمن المطار</h1>
+ <p>انت موظف أمن الحقائب! دوس على الممنوعات بس (سوائل، مقص، ألعاب نارية، ثعبان!) قبل ما تعدي. لو دُست على حاجة مسموح بيها أو ممنوع عدى، يخصم قلب.</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const GOOD = ['🎒','🧸','📚','💻','⌚','👟','🕶️','📱','🎧','🧢'];
+const BAD = ['🧴','✂️','🎆','🥫','🐍','🧨'];
+let W, H, dpr;
+let items = [], score, lives, secs, speed, playing = false, spawnTimer = null, clockTimer = null;
+let best = +(localStorage.getItem('amn_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function beltY(){ return H*0.42; }
+function updateLives(){ livesEl.textContent = '❤️'.repeat(Math.max(lives,0)) || '💔'; }
+function reset(){ items = []; score = 0; lives = 3; secs = 60; speed = 2.2; scoreEl.textContent = '0'; timeEl.textContent = '٦٠'; updateLives(); }
+function spawn(){
+  if (!playing) return;
+  const bad = Math.random() < 0.4;
+  const pool = bad ? BAD : GOOD;
+  items.push({ e: pool[Math.floor(Math.random()*pool.length)], bad: bad, x: W + 50, y: beltY() - 24 + (Math.random()*48 - 24) });
+}
+function step(){
+  if (!playing) return;
+  for (let i = items.length - 1; i >= 0; i--){
+    const it = items[i];
+    it.x -= speed;
+    if (it.x < -50){
+      items.splice(i, 1);
+      if (it.bad){ lives--; updateLives(); if (lives <= 0){ gameOver('ممنوع عدى!'); return; } }
+    }
+  }
+}
+c.addEventListener('pointerdown', function(e){
+  if (!playing) return;
+  for (let i = items.length - 1; i >= 0; i--){
+    const it = items[i];
+    if (Math.abs(e.clientX - it.x) < 40 && Math.abs(e.clientY - it.y) < 40){
+      items.splice(i, 1);
+      if (it.bad){ score += 5; scoreEl.textContent = score; }
+      else { lives--; updateLives(); if (lives <= 0){ gameOver('دي كانت مسموحة!'); return; } }
+      return;
+    }
+  }
+});
+function gameOver(why){
+  playing = false;
+  clearInterval(spawnTimer); clearInterval(clockTimer);
+  if (score > best){ best = score; localStorage.setItem('amn_best', best); }
+  msg.textContent = why + ' نتيجتك: ' + score + ' — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#1a2333'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#2c3document3';
+  x.fillStyle = '#2c3a52';
+  x.fillRect(0, beltY() - 46, W, 92);
+  x.fillStyle = '#22304a';
+  for (let rx = 20; rx < W; rx += 46){ x.beginPath(); x.arc(rx, beltY() + 46, 6, 0, 7); x.fill(); }
+  x.font = '38px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const it of items) x.fillText(it.e, it.x, it.y);
+  x.font = '700 15px Tajawal, sans-serif'; x.fillStyle = '#9fb8dd';
+  x.fillText('دوس على الممنوع بس!', W/2, beltY() + 90);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  clearInterval(spawnTimer); clearInterval(clockTimer);
+  playing = true; reset();
+  spawnTimer = setInterval(spawn, 950);
+  clockTimer = setInterval(function(){
+    secs--; timeEl.textContent = secs;
+    speed += 0.02;
+    if (secs <= 0) gameOver('خلص الوقت!');
+  }, 1000);
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
