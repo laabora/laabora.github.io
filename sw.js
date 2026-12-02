@@ -1,4 +1,4 @@
-const CACHE = 'laabora-v41';
+const CACHE = 'laabora-v42';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -73,6 +73,9 @@ const PRECACHE = [
   '/games/nemra/index.html',
   '/parents/index.html',
   '/suggest/index.html',
+  '/blog/index.html',
+  '/blog/afdal-alab/index.html',
+  '/monasaba/index.html',
   '/js/game-page.js',
   '/img/foaqea.jpg',
   '/games/foaqea/index.html',

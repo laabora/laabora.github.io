@@ -34,6 +34,48 @@
       if (ty) ty.textContent = 'شكرًا! تقييمك ' + my + ' من 5';
     });
   });
+
+  var sb = document.getElementById('share-score');
+  if (sb) sb.addEventListener('click', function(){
+    var best = +localStorage.getItem(id + '_best') || 0;
+    var img = new Image();
+    img.onload = function(){
+      var cv = document.createElement('canvas');
+      cv.width = 1080; cv.height = 1080;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#251f21'; ctx.fillRect(0, 0, 1080, 1080);
+      ctx.drawImage(img, 290, 120, 500, 500);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.font = '800 76px Tajawal, Arial';
+      ctx.fillText(name, 540, 720);
+      ctx.fillStyle = '#ffd75e';
+      ctx.font = '800 110px Tajawal, Arial';
+      ctx.fillText(String(best), 540, 860);
+      ctx.fillStyle = '#bdb7b4';
+      ctx.font = '400 44px Tajawal, Arial';
+      ctx.fillText('أحسن نتيجتي على LAABORA', 540, 930);
+      ctx.font = '400 36px Arial';
+      ctx.fillText('laabora.github.io', 540, 1000);
+      cv.toBlob(function(blob){
+        var file = new File([blob], 'laabora-' + id + '.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })){
+          navigator.share({ files: [file], title: name }).catch(function(){});
+        } else {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'laabora-' + id + '.png';
+          a.click();
+        }
+        var ty = document.getElementById('ratety');
+        if (ty) ty.textContent = 'الصورة جاهزة — شاركها براحتك!';
+      }, 'image/png');
+    };
+    img.onerror = function(){
+      var ty = document.getElementById('ratety');
+      if (ty) ty.textContent = 'مش قادر أجهز الصورة دلوقتي';
+    };
+    img.src = '/img/' + id + '.jpg';
+  });
   var wa = document.getElementById('share-wa');
   if (wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent('جرب لعبة ' + name + ' على LAABORA: ' + url);
   var fb = document.getElementById('share-fb');
