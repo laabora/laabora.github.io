@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>اقترح لعبة | LAABORA</title>
-<meta name="description" content="عندك فكرة لعبة عربية؟ ابعتهالنا على واتساب وممكن نضيفها لموقع LAABORA.">
+<meta name="description" content="عندك فكرة لعبة عربية؟ ابعتهالنا من هنا وممكن نضيفها لموقع LAABORA.">
 <link rel="canonical" href="https://laabora.github.io/suggest/">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
 <style>
   :root { --page:#f4efec; --card:#fff; --ink:#251f21; --ink2:#585254; --hair:#eae9ea; --teal:#73a89a; }
   * { box-sizing:border-box; }
@@ -17,8 +18,12 @@
   .card { background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:22px 24px; margin:20px 0; }
   .card ul { text-align:right; }
   .card li { margin:6px 0; }
-  p.soon { background:var(--page); border-radius:12px; padding:12px 20px; font-weight:700; color:var(--teal); }
-  a.wa { display:inline-block; background:#1faa55; color:#fff; padding:14px 40px; border-radius:14px; font-size:18px; font-weight:700; text-decoration:none; margin-top:8px; }
+  textarea { width:100%; min-height:130px; padding:12px 14px; border:1px solid var(--hair); border-radius:14px; font-family:inherit; font-size:16px; resize:vertical; background:var(--page); color:var(--ink); }
+  textarea:focus { outline:2px solid var(--teal); border-color:transparent; }
+  button { width:100%; margin-top:12px; padding:14px; border:none; border-radius:14px; background:var(--teal); color:#fff; font-family:inherit; font-size:18px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  p.msg { font-weight:700; color:var(--teal); min-height:26px; }
+  .note { font-size:13px; color:var(--ink2); }
   footer { color:var(--ink2); font-size:13px; margin-top:36px; }
 </style>
 </head>
@@ -26,7 +31,7 @@
 <div class="wrap">
   <div class="top"><a href="/">LAABORA</a></div>
   <h1>عندك فكرة لعبة؟ 💡</h1>
-  <p>قولنا عليها وممكن تلاقيها على الموقع!</p>
+  <p>اكتبها هنا وممكن تلاقيها على الموقع!</p>
   <div class="card">
     <ul>
       <li>اكتب اسم اللعبة وفكرتها ببساطة.</li>
@@ -35,8 +40,32 @@
       <li>بنراجع كل اقتراح، بس مفيش وعد إن كل فكرة هتتنفذ.</li>
     </ul>
   </div>
-  <p class="soon">قريبًا: قناة اقتراحات — جهز فكرتك واستنّانا!</p>
+  <div class="card">
+    <textarea id="sg-text" maxlength="500" placeholder="مثال: لعبة سباق تكاتك في وسط البلد..."></textarea>
+    <button id="sg-btn" type="button">ابعت الاقتراح</button>
+    <p class="msg" id="sg-msg"></p>
+    <p class="note">الاقتراح بيتبعت من غير اسم ولا رقم ولا أي بيانات شخصية.</p>
+  </div>
   <footer>LAABORA — ألعاب عربية لكل العيلة</footer>
 </div>
+<script src="/js/online.js"></script>
+<script>
+(function(){
+  var btn = document.getElementById('sg-btn');
+  var txt = document.getElementById('sg-text');
+  var msg = document.getElementById('sg-msg');
+  btn.addEventListener('click', function(){
+    var body = txt.value.trim();
+    if (body.length < 3){ msg.textContent = 'اكتب الاقتراح الأول 🙂'; return; }
+    btn.disabled = true;
+    msg.textContent = 'بيتبعت...';
+    LB.sendSuggestion(body).then(function(res){
+      btn.disabled = false;
+      if (res === 'ok'){ msg.textContent = 'وصل! شكرًا على فكرتك 💚'; txt.value = ''; }
+      else { msg.textContent = res || 'حصلت مشكلة في الإرسال — جرّب تاني كمان شوية'; }
+    });
+  });
+})();
+</script>
 </body>
 </html>

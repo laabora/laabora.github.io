@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة الاقتراحات</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root { --page:#f4efec; --card:#fff; --ink:#251f21; --ink2:#585254; --hair:#eae9ea; --teal:#73a89a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:'Tajawal','Segoe UI',Tahoma,Arial,sans-serif; line-height:1.8; }
+  .wrap { max-width:720px; margin:0 auto; padding:24px 20px 48px; }
+  h1 { font-size:26px; text-align:center; }
+  .login { background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:22px; margin:20px 0; text-align:center; }
+  .login input { width:100%; padding:12px 14px; border:1px solid var(--hair); border-radius:12px; font-family:inherit; font-size:16px; text-align:center; }
+  .login button { width:100%; margin-top:12px; padding:12px; border:none; border-radius:12px; background:var(--teal); color:#fff; font-family:inherit; font-size:17px; font-weight:700; cursor:pointer; }
+  .msg { text-align:center; color:var(--ink2); min-height:24px; }
+  .item { background:var(--card); border:1px solid var(--hair); border-radius:14px; padding:14px 18px; margin:12px 0; }
+  .item .body { font-size:16px; white-space:pre-wrap; }
+  .item .meta { font-size:12px; color:var(--ink2); margin-top:8px; }
+  .bar { text-align:center; margin:12px 0; }
+  .bar button { padding:8px 20px; border:1px solid var(--hair); border-radius:10px; background:var(--card); font-family:inherit; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>لوحة الاقتراحات 🔒</h1>
+  <div class="login" id="login">
+    <input id="pass" type="password" placeholder="كلمة السر" autocomplete="off">
+    <button id="open" type="button">افتح</button>
+    <p class="msg" id="msg"></p>
+  </div>
+  <div class="bar" id="bar" hidden><button id="refresh" type="button">حدّث</button></div>
+  <div id="list"></div>
+</div>
+<script src="/js/online.js"></script>
+<script>
+(function(){
+  var pass = document.getElementById('pass');
+  var msg = document.getElementById('msg');
+  var list = document.getElementById('list');
+  var bar = document.getElementById('bar');
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function load(){
+    msg.textContent = 'بيحمّل...';
+    LB.listSuggestions(pass.value).then(function(rows){
+      if (!rows || !rows.length){
+        msg.textContent = rows && !rows.length ? 'كلمة السر غلط أو مفيش اقتراحات لسه' : 'حصلت مشكلة في الاتصال';
+        return;
+      }
+      msg.textContent = '';
+      bar.hidden = false;
+      list.innerHTML = rows.map(function(r){
+        var d = new Date(r.created_at);
+        return '<div class="item"><div class="body">' + esc(r.body) + '</div>' +
+          '<div class="meta">' + d.toLocaleString('ar-EG') + ' — جهاز ' + esc(String(r.device_id).slice(0, 10)) + '</div></div>';
+      }).join('');
+    });
+  }
+  document.getElementById('open').addEventListener('click', load);
+  document.getElementById('refresh').addEventListener('click', load);
+  pass.addEventListener('keydown', function(e){ if (e.key === 'Enter') load(); });
+})();
+</script>
+</body>
+</html>

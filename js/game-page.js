@@ -15,6 +15,7 @@
     localStorage.setItem('plays_' + id, plays);
     if (window.COINS) COINS.add(2);
     localStorage.setItem('last_' + id, Date.now());
+    if (window.LB) LB.bumpPlay(id);
     var d = new Date();
     var key = 'chal_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
     if (localStorage.getItem('gotd_id') === id && !localStorage.getItem(key)){
@@ -32,6 +33,7 @@
       my = i + 1;
       if (!(+localStorage.getItem('rate_' + id) || 0) && window.COINS) COINS.add(2);
       localStorage.setItem('rate_' + id, my);
+      if (window.LB) LB.rate(id, my);
       paint();
       var ty = document.getElementById('ratety');
       if (ty) ty.textContent = 'شكرًا! تقييمك ' + my + ' من 5';
@@ -79,6 +81,51 @@
     };
     img.src = '/img/' + id + '.jpg';
   });
+  // إحصائيات عالمية من السيرفر (بتظهر لو فيه نت بس)
+  if (window.LB) {
+    LB.counters([id]).then(function(rows){
+      var c = rows && rows[0];
+      var pe = document.getElementById('plays');
+      if (!c || !pe) return;
+      var g = document.createElement('div');
+      g.className = 'metasub';
+      var avg = c.rating_count ? (c.rating_sum / c.rating_count).toFixed(1) : null;
+      var txt = 'كل اللاعبين لعبوها ' + c.plays + ' مرة';
+      if (avg) txt += ' — تقييمهم ' + avg + '⭐ (' + c.rating_count + ')';
+      g.textContent = txt;
+      pe.parentNode.insertBefore(g, pe.nextSibling);
+    });
+  }
+  // لوحة السكور العالمية (للصفحات اللي فيها #gboard)
+  var gb = document.getElementById('gboard');
+  if (gb && window.LB) {
+    var gbList = document.getElementById('gboard-list');
+    var gbMsg = document.getElementById('gboard-msg');
+    function paintBoard(rows){
+      if (!gbList) return;
+      if (!rows || !rows.length){ gbList.innerHTML = '<li>لسه مفيش نتائج — كن أول واحد!</li>'; return; }
+      gbList.innerHTML = rows.map(function(r, i){
+        var nm = (r.nick || 'لاعب').replace(/[<>&]/g, '');
+        return '<li><span class="gb-nick">' + (i + 1) + '. ' + nm + '</span><span class="gb-score">' + r.best + '</span></li>';
+      }).join('');
+    }
+    LB.topScores(id, 10).then(paintBoard);
+    var gbBtn = document.getElementById('gboard-btn');
+    if (gbBtn) gbBtn.addEventListener('click', function(){
+      var best = +localStorage.getItem(id + '_best') || 0;
+      if (!best){ if (gbMsg) gbMsg.textContent = 'العب الأول وبعدين سجّل نتيجتك!'; return; }
+      var nickIn = document.getElementById('gboard-nick');
+      var nick = nickIn ? nickIn.value.trim().slice(0, 20) : '';
+      gbBtn.disabled = true;
+      if (gbMsg) gbMsg.textContent = 'بيسجّل...';
+      LB.submitScore(id, nick, best).then(function(ok){
+        gbBtn.disabled = false;
+        if (ok === null){ if (gbMsg) gbMsg.textContent = 'مفيش نت — نتيجتك محفوظة على موبايلك'; return; }
+        if (gbMsg) gbMsg.textContent = 'اتسجلت! نتيجتك ' + best;
+        LB.topScores(id, 10).then(paintBoard);
+      });
+    });
+  }
   var wa = document.getElementById('share-wa');
   if (wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent('جرب لعبة ' + name + ' على LAABORA: ' + url);
   var fb = document.getElementById('share-fb');

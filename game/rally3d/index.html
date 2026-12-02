@@ -71,6 +71,30 @@
       </div>
     </div>
   </div>
+  <style>
+    .gboard { background:var(--card,#fff); border:1px solid var(--hair,#eae9ea); border-radius:18px; padding:18px 20px; margin:18px 20px; }
+    .gboard h2 { font-size:20px; margin:0 0 4px; }
+    .gboard .gb-sub { color:var(--ink2,#585254); font-size:13px; margin:0 0 12px; }
+    .gboard ol { list-style:none; margin:0 0 14px; padding:0; }
+    .gboard ol li { display:flex; justify-content:space-between; padding:7px 2px; border-bottom:1px solid var(--hair,#eae9ea); font-size:15px; }
+    .gboard ol li:last-child { border-bottom:none; }
+    .gboard .gb-score { font-weight:800; color:var(--teal,#73a89a); }
+    .gboard .gb-row { display:flex; gap:8px; }
+    .gboard input { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--hair,#eae9ea); border-radius:12px; font-family:inherit; font-size:15px; background:var(--page,#f4efec); color:inherit; }
+    .gboard button { padding:10px 18px; border:none; border-radius:12px; background:var(--teal,#73a89a); color:#fff; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+    .gboard button:disabled { opacity:.6; }
+    .gboard .gb-msg { font-size:13px; color:var(--ink2,#585254); margin:8px 0 0; }
+  </style>
+  <div class="gboard" id="gboard">
+    <h2>أعلى ١٠ في العالم 🌍</h2>
+    <p class="gb-sub">سجّل أحسن مسافة وصلتها وشوف ترتيبك بين كل اللاعبين.</p>
+    <ol id="gboard-list"><li>بيحمّل...</li></ol>
+    <div class="gb-row">
+      <input id="gboard-nick" maxlength="20" placeholder="اسمك المستعار (اختياري)">
+      <button id="gboard-btn" type="button">سجّل نتيجتي</button>
+    </div>
+    <p class="gb-msg" id="gboard-msg"></p>
+  </div>
   <h2 class="more"><!-- similar-done -->ألعاب تانية</h2>
   <div class="grid">
       <div class="game"><a class="cover" href="/game/timsah/"><img src="/img/timsah.jpg" alt="أسنان التمساح" loading="lazy"><h3>أسنان التمساح</h3></a></div>
@@ -165,6 +189,7 @@
   <footer>LAABORA · ألعاب عربية مجانية</footer>
 </div>
 <script src="/js/coins.js"></script>
+<script src="/js/online.js"></script>
 <script src="/js/game-page.js" data-game="rally3d" data-name="رالي مصر 3D"></script>
 </body>
 </html>
