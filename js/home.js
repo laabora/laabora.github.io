@@ -88,6 +88,9 @@
   });
   var badges = [];
   if (gamesPlayed >= 1) badges.push(['🎮', 'أول لعبة']);
+  var coins = window.COINS ? COINS.get() : 0;
+  if (coins >= 100) badges.push(['🪙', '١٠٠ قرش']);
+  if (coins >= 500) badges.push(['💰', '٥٠٠ قرش']);
   if (gamesPlayed >= 5) badges.push(['🔥', '٥ ألعاب مختلفة']);
   if (totalPlays >= 20) badges.push(['🏆', '٢٠ مرة لعب']);
   if ((+localStorage.getItem('stars_total') || 0) >= 1) badges.push(['⭐', 'نجمة تحدي']);

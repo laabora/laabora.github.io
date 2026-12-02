@@ -13,12 +13,14 @@
   if (play) play.addEventListener('click', function(){
     plays++;
     localStorage.setItem('plays_' + id, plays);
+    if (window.COINS) COINS.add(2);
     localStorage.setItem('last_' + id, Date.now());
     var d = new Date();
     var key = 'chal_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
     if (localStorage.getItem('gotd_id') === id && !localStorage.getItem(key)){
       localStorage.setItem(key, '1');
       localStorage.setItem('stars_total', (+localStorage.getItem('stars_total') || 0) + 1);
+      if (window.COINS) COINS.add(10);
     }
   });
   var stars = document.querySelectorAll('#rate span');
@@ -28,6 +30,7 @@
   stars.forEach(function(st, i){
     st.addEventListener('click', function(){
       my = i + 1;
+      if (!(+localStorage.getItem('rate_' + id) || 0) && window.COINS) COINS.add(2);
       localStorage.setItem('rate_' + id, my);
       paint();
       var ty = document.getElementById('ratety');
