@@ -94,6 +94,7 @@ function begin(){
   overlay.style.display = 'none';
   clearInterval(spawnTimer); clearInterval(clockTimer);
   playing = true; reset();
+  for (let i = 0; i < 4; i++){ spawn(); items[items.length-1].x = 80 + i*(W-140)/3; }
   spawnTimer = setInterval(spawn, 950);
   clockTimer = setInterval(function(){
     secs--; timeEl.textContent = secs;

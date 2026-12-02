@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>المحشي | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#26301c;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(26,32,17,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#b8e07f}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#26301c;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="time">٦٠</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>المحشي</h1>
+ <p>اسحب الخلطة من الطبق وحشّي الخضار الفاضي! كوسة وفلفل وبتنجان وورق عنب. كل محشية بـ ١٠ نقاط — كم واحدة في ٦٠ ثانية؟</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const VEG = ['🥒','🫑','🍆','🍃'];
+let W, H, dpr;
+let slots = [], score, secs, holding = null, playing = false, spawnTimer = null, clockTimer = null;
+let best = +(localStorage.getItem('mahshi_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function slotPos(i){
+  const cols = 3, sw = Math.min(W*0.28, 120);
+  const x0 = W/2 - (cols-1)*sw/2;
+  return { x: x0 + (i%3)*sw, y: H*0.22 + Math.floor(i/3)*H*0.2 };
+}
+function bowl(){ return { x: W/2, y: H*0.78, r: 60 }; }
+function reset(){ slots = []; score = 0; secs = 60; holding = null; scoreEl.textContent = '0'; timeEl.textContent = '٦٠'; }
+function spawn(){
+  if (!playing || slots.length >= 6) return;
+  slots.push({ e: VEG[Math.floor(Math.random()*VEG.length)], i: slots.length });
+  slots.forEach((s, k) => s.i = k);
+}
+c.addEventListener('pointerdown', function(e){
+  if (!playing) return;
+  const b = bowl();
+  if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + 20) holding = { x: e.clientX, y: e.clientY };
+});
+c.addEventListener('pointermove', function(e){ if (holding){ holding.x = e.clientX; holding.y = e.clientY; } });
+addEventListener('pointerup', function(e){
+  if (!holding || !playing){ holding = null; return; }
+  for (let i = 0; i < slots.length; i++){
+    const p = slotPos(slots[i].i);
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 55){
+      slots.splice(i, 1);
+      score += 10; scoreEl.textContent = score;
+      slots.forEach((s, k) => s.i = k);
+      break;
+    }
+  }
+  holding = null;
+});
+function gameOver(){
+  playing = false;
+  clearInterval(spawnTimer); clearInterval(clockTimer);
+  if (score > best){ best = score; localStorage.setItem('mahshi_best', best); }
+  msg.textContent = 'خلص الوقت! حشيت بـ ' + score + ' نقطة — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#26301c'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#31401f';
+  x.beginPath(); x.roundRect(W*0.05, H*0.1, W*0.9, H*0.52, 24); x.fill();
+  x.font = '52px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const s of slots){
+    const p = slotPos(s.i);
+    x.fillText(s.e, p.x, p.y);
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 2;
+    x.beginPath(); x.arc(p.x, p.y, 42, 0, 7); x.stroke();
+  }
+  const b = bowl();
+  x.fillStyle = '#8b5a2b';
+  x.beginPath(); x.arc(b.x, b.y, b.r, 0, 7); x.fill();
+  x.fillStyle = '#f4efdf';
+  x.beginPath(); x.arc(b.x, b.y - 8, b.r - 14, 0, 7); x.fill();
+  x.font = '700 16px Tajawal, sans-serif'; x.fillStyle = '#e8e2cd';
+  x.fillText('طبق الخلطة — اسحب من هنا', b.x, b.y + b.r + 26);
+  if (holding){
+    x.font = '34px serif';
+    x.fillText('🍚', holding.x, holding.y);
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  clearInterval(spawnTimer); clearInterval(clockTimer);
+  playing = true; reset();
+  for (let i = 0; i < 4; i++) spawn();
+  spawnTimer = setInterval(spawn, 1300);
+  clockTimer = setInterval(function(){
+    secs--; timeEl.textContent = secs;
+    if (secs <= 0) gameOver();
+  }, 1000);
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

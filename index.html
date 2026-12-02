@@ -83,7 +83,7 @@
     <button id="darkbtn" title="الوضع الليلي">🌙</button>
     <img class="logo" src="/img/logo.png" alt="شعار LAABORA">
     <h1>LAABORA</h1>
-    <p class="tag">٨٣ لعبة عربية مجانية</p>
+    <p class="tag">٨٨ لعبة عربية مجانية</p>
     <p class="intro">ألعاب عربية لكل العيلة. العب على طول من المتصفح، أو نزّل اللعبة على موبايلك الأندرويد.</p>
       <button id="installbtn">نزّل التطبيق على موبايلك</button>
     <button id="randbtn">🎲 لعبة عشوائية</button>
@@ -113,12 +113,12 @@
     <h2 class="section">أحدث الألعاب</h2>
     <p class="sub">آخر ما اتضاف</p>
     <div class="grid">
+      <div class="game"><a class="cover" href="game/timsah/"><img class="thumb" src="img/timsah.jpg" alt="أسنان التمساح" loading="lazy"><h3>أسنان التمساح</h3></a></div>
+      <div class="game"><a class="cover" href="game/kobari/"><img class="thumb" src="img/kobari.jpg" alt="الكوبري" loading="lazy"><h3>الكوبري</h3></a></div>
+      <div class="game"><a class="cover" href="game/amn/"><img class="thumb" src="img/amn.jpg" alt="أمن المطار" loading="lazy"><h3>أمن المطار</h3></a></div>
+      <div class="game"><a class="cover" href="game/mahshi/"><img class="thumb" src="img/mahshi.jpg" alt="المحشي" loading="lazy"><h3>المحشي</h3></a></div>
+      <div class="game"><a class="cover" href="game/nemra/"><img class="thumb" src="img/nemra.jpg" alt="النمرة" loading="lazy"><h3>النمرة</h3></a></div>
       <div class="game"><a class="cover" href="game/foaqea/"><img class="thumb" src="img/foaqea.jpg" alt="فقاعات المدفع" loading="lazy"><h3>فقاعات المدفع</h3></a></div>
-      <div class="game"><a class="cover" href="game/halawani/"><img class="thumb" src="img/halawani.jpg" alt="الحلواني" loading="lazy"><h3>الحلواني</h3></a></div>
-      <div class="game"><a class="cover" href="game/haraf/"><img class="thumb" src="img/haraf.jpg" alt="اصطاد الحروف" loading="lazy"><h3>اصطاد الحروف</h3></a></div>
-      <div class="game"><a class="cover" href="game/qahwa/"><img class="thumb" src="img/qahwa.jpg" alt="صبّ القهوة" loading="lazy"><h3>صبّ القهوة</h3></a></div>
-      <div class="game"><a class="cover" href="game/sada/"><img class="thumb" src="img/sada.jpg" alt="صدى الألوان" loading="lazy"><h3>صدى الألوان</h3></a></div>
-      <div class="game"><a class="cover" href="game/madfaa/"><img class="thumb" src="img/madfaa.jpg" alt="مدفع البالونات" loading="lazy"><h3>مدفع البالونات</h3></a></div>
     </div>
     <h2 class="section">الألعاب</h2>
     <p class="sub">كل الألعاب</p>
@@ -134,6 +134,21 @@
       </div>
     </div>
     <div class="grid" id="all-games">
+      <div class="game" data-cat="kids" data-name="أسنان التمساح">
+        <a class="cover" href="game/timsah/"><img class="thumb" src="img/timsah.jpg" alt="أسنان التمساح" loading="lazy"><h3>أسنان التمساح</h3></a>
+      </div>
+      <div class="game" data-cat="fun" data-name="الكوبري">
+        <a class="cover" href="game/kobari/"><img class="thumb" src="img/kobari.jpg" alt="الكوبري" loading="lazy"><h3>الكوبري</h3></a>
+      </div>
+      <div class="game" data-cat="fun" data-name="أمن المطار">
+        <a class="cover" href="game/amn/"><img class="thumb" src="img/amn.jpg" alt="أمن المطار" loading="lazy"><h3>أمن المطار</h3></a>
+      </div>
+      <div class="game" data-cat="kids" data-name="المحشي">
+        <a class="cover" href="game/mahshi/"><img class="thumb" src="img/mahshi.jpg" alt="المحشي" loading="lazy"><h3>المحشي</h3></a>
+      </div>
+      <div class="game" data-cat="brain" data-name="النمرة">
+        <a class="cover" href="game/nemra/"><img class="thumb" src="img/nemra.jpg" alt="النمرة" loading="lazy"><h3>النمرة</h3></a>
+      </div>
       <div class="game" data-cat="kids" data-name="فقاعات المدفع">
         <a class="cover" href="game/foaqea/"><img class="thumb" src="img/foaqea.jpg" alt="فقاعات المدفع" loading="lazy"><h3>فقاعات المدفع</h3></a>
       </div>
@@ -410,7 +425,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js'); });
 }
 </script>
-<script>window.GAMES = [{"id": "akwab", "name": "فين الكورة؟"}, {"id": "algham", "name": "كنز الألغام"}, {"id": "alwan", "name": "ألوان"}, {"id": "arbaa", "name": "٤ تكسب"}, {"id": "balloonat", "name": "صيد البالونات"}, {"id": "banna", "name": "بنّاء البلوكات"}, {"id": "batt", "name": "صيد البط"}, {"id": "bawling", "name": "بولينج"}, {"id": "bayd", "name": "البيض والسلة"}, {"id": "borg", "name": "بُرج"}, {"id": "bubbles2", "name": "لعبة الفقاعات"}, {"id": "dababat", "name": "دبابات التدريب"}, {"id": "daera", "name": "الدائرة الملونة"}, {"id": "damag", "name": "دمج الفاكهة"}, {"id": "domino", "name": "الدومينو"}, {"id": "edrab", "name": "اضرب واكسب"}, {"id": "egri", "name": "اجري واقفز"}, {"id": "fadaa", "name": "حارس الفضاء"}, {"id": "fadai", "name": "انقذ الفضائي"}, {"id": "fakaha", "name": "صيد الفاكهة"}, {"id": "fakkak", "name": "فك الكود"}, {"id": "fakkar", "name": "فكّر بسرعة"}, {"id": "foaqea", "name": "فقاعات المدفع"}, {"id": "furn", "name": "فرن البلدي"}, {"id": "gawhara", "name": "منجم الجواهر"}, {"id": "ghorfa", "name": "الغرفة المقفولة"}, {"id": "golf", "name": "ميني جولف"}, {"id": "habl", "name": "القفز بالحبل"}, {"id": "hagar", "name": "حجر ورقة مقص"}, {"id": "hajin", "name": "سباق الهجن"}, {"id": "halawa", "name": "حلوى بلدي"}, {"id": "halawani", "name": "الحلواني"}, {"id": "hamy", "name": "حامي القاعدة"}, {"id": "haraf", "name": "اصطاد الحروف"}, {"id": "hares", "name": "حارس المرمى"}, {"id": "hattab", "name": "الحطّاب"}, {"id": "hawaki", "name": "هوكي الطاولة"}, {"id": "kalimat", "name": "كوّن كلمات"}, {"id": "kanz", "name": "الكنز الغارق"}, {"id": "karta", "name": "أعلى ولا أقل"}, {"id": "koraa", "name": "كورة الألوان"}, {"id": "koshary", "name": "صانع الكشري"}, {"id": "lamma", "name": "لمّة جماعية"}, {"id": "lughbat", "name": "2048"}, {"id": "madfaa", "name": "مدفع البالونات"}, {"id": "maghnatees", "name": "صيد بالمغناطيس"}, {"id": "masoura", "name": "وصّل المواسير"}, {"id": "mataha", "name": "المتاهة"}, {"id": "mawgif", "name": "موقف العربيات"}, {"id": "mayya", "name": "صبّ المية"}, {"id": "mazraa", "name": "مزرعتي الصغيرة"}, {"id": "mukaab", "name": "مكعب القفز"}, {"id": "mukabbat", "name": "سقوط المكعبات"}, {"id": "orbit", "name": "قفزة النجمة"}, {"id": "piano", "name": "بلاط البيانو"}, {"id": "qafiz", "name": "قافز المنصات"}, {"id": "qahwa", "name": "صبّ القهوة"}, {"id": "qamar", "name": "هبوط على القمر"}, {"id": "qatta", "name": "قطّع الفاكهة"}, {"id": "qawarib", "name": "سباق القوارب"}, {"id": "qaws", "name": "القوس والبالون"}, {"id": "qitar", "name": "قطار السكة"}, {"id": "rally", "name": "رالي الصحراء"}, {"id": "sada", "name": "صدى الألوان"}, {"id": "sahm", "name": "رمي السهام"}, {"id": "sakakin", "name": "رمي السكاكين"}, {"id": "salam", "name": "سلم وثعبان"}, {"id": "salla", "name": "سلة المحترفين"}, {"id": "sanabel", "name": "الثعبان"}, {"id": "sarie", "name": "سباق السرعة"}, {"id": "sayarat", "name": "سباق التفادي"}, {"id": "sayyad", "name": "صياد السمك"}, {"id": "shadd", "name": "شد الحبل"}, {"id": "slide", "name": "اللوحة المنزلقة"}, {"id": "taba", "name": "طابة وحيطة"}, {"id": "tareeq", "name": "عبور الطريق"}, {"id": "tawseel", "name": "عامل التوصيل"}, {"id": "tayara", "name": "الطيارة"}, {"id": "tobb", "name": "كسر الطوب"}, {"id": "toto", "name": "توتو لاند"}, {"id": "xo", "name": "إكس-أو"}, {"id": "zakira", "name": "لعبة الذاكرة"}, {"id": "zigzag", "name": "زجزاج"}];</script>
+<script>window.GAMES = [{"id": "timsah", "name": "أسنان التمساح"}, {"id": "kobari", "name": "الكوبري"}, {"id": "amn", "name": "أمن المطار"}, {"id": "mahshi", "name": "المحشي"}, {"id": "nemra", "name": "النمرة"}, {"id": "foaqea", "name": "فقاعات المدفع"}, {"id": "halawani", "name": "الحلواني"}, {"id": "haraf", "name": "اصطاد الحروف"}, {"id": "qahwa", "name": "صبّ القهوة"}, {"id": "sada", "name": "صدى الألوان"}, {"id": "sakakin", "name": "رمي السكاكين"}, {"id": "daera", "name": "الدائرة الملونة"}, {"id": "masoura", "name": "وصّل المواسير"}, {"id": "domino", "name": "الدومينو"}, {"id": "madfaa", "name": "مدفع البالونات"}, {"id": "hattab", "name": "الحطّاب"}, {"id": "qawarib", "name": "سباق القوارب"}, {"id": "koshary", "name": "صانع الكشري"}, {"id": "maghnatees", "name": "صيد بالمغناطيس"}, {"id": "furn", "name": "فرن البلدي"}, {"id": "fakkak", "name": "فك الكود"}, {"id": "sahm", "name": "رمي السهام"}, {"id": "hajin", "name": "سباق الهجن"}, {"id": "batt", "name": "صيد البط"}, {"id": "gawhara", "name": "منجم الجواهر"}, {"id": "mayya", "name": "صبّ المية"}, {"id": "hawaki", "name": "هوكي الطاولة"}, {"id": "qitar", "name": "قطار السكة"}, {"id": "halawa", "name": "حلوى بلدي"}, {"id": "tawseel", "name": "عامل التوصيل"}, {"id": "shadd", "name": "شد الحبل"}, {"id": "salla", "name": "سلة المحترفين"}, {"id": "damag", "name": "دمج الفاكهة"}, {"id": "salam", "name": "سلم وثعبان"}, {"id": "hagar", "name": "حجر ورقة مقص"}, {"id": "zigzag", "name": "زجزاج"}, {"id": "koraa", "name": "كورة الألوان"}, {"id": "mawgif", "name": "موقف العربيات"}, {"id": "kalimat", "name": "كوّن كلمات"}, {"id": "karta", "name": "أعلى ولا أقل"}, {"id": "piano", "name": "بلاط البيانو"}, {"id": "akwab", "name": "فين الكورة؟"}, {"id": "slide", "name": "اللوحة المنزلقة"}, {"id": "bawling", "name": "بولينج"}, {"id": "qamar", "name": "هبوط على القمر"}, {"id": "taba", "name": "طابة وحيطة"}, {"id": "edrab", "name": "اضرب واكسب"}, {"id": "arbaa", "name": "٤ تكسب"}, {"id": "alwan", "name": "ألوان"}, {"id": "algham", "name": "كنز الألغام"}, {"id": "sarie", "name": "سباق السرعة"}, {"id": "rally", "name": "رالي الصحراء"}, {"id": "hamy", "name": "حامي القاعدة"}, {"id": "dababat", "name": "دبابات التدريب"}, {"id": "banna", "name": "بنّاء البلوكات"}, {"id": "habl", "name": "القفز بالحبل"}, {"id": "fadai", "name": "انقذ الفضائي"}, {"id": "golf", "name": "ميني جولف"}, {"id": "hares", "name": "حارس المرمى"}, {"id": "kanz", "name": "الكنز الغارق"}, {"id": "qaws", "name": "القوس والبالون"}, {"id": "mataha", "name": "المتاهة"}, {"id": "bayd", "name": "البيض والسلة"}, {"id": "tareeq", "name": "عبور الطريق"}, {"id": "mukaab", "name": "مكعب القفز"}, {"id": "sayyad", "name": "صياد السمك"}, {"id": "qafiz", "name": "قافز المنصات"}, {"id": "mukabbat", "name": "سقوط المكعبات"}, {"id": "balloonat", "name": "صيد البالونات"}, {"id": "qatta", "name": "قطّع الفاكهة"}, {"id": "lamma", "name": "لمّة جماعية"}, {"id": "ghorfa", "name": "الغرفة المقفولة"}, {"id": "fakkar", "name": "فكّر بسرعة"}, {"id": "toto", "name": "توتو لاند"}, {"id": "bubbles2", "name": "لعبة الفقاعات"}, {"id": "mazraa", "name": "مزرعتي الصغيرة"}, {"id": "borg", "name": "بُرج"}, {"id": "orbit", "name": "قفزة النجمة"}, {"id": "egri", "name": "اجري واقفز"}, {"id": "sanabel", "name": "الثعبان"}, {"id": "lughbat", "name": "2048"}, {"id": "zakira", "name": "لعبة الذاكرة"}, {"id": "tobb", "name": "كسر الطوب"}, {"id": "sayarat", "name": "سباق التفادي"}, {"id": "tayara", "name": "الطيارة"}, {"id": "fakaha", "name": "صيد الفاكهة"}, {"id": "xo", "name": "إكس-أو"}, {"id": "fadaa", "name": "حارس الفضاء"}];</script>
 <script src="/js/home.js"></script>
 </body>
 </html>

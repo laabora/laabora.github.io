@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>النمرة | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#12233a;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:manipulation;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(12,24,40,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#8fc6ff}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#12233a;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="best">أحسن: 0</span><span id="lvl">المستوى: ١</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>النمرة</h1>
+ <p>نمرة عربية هتظهر ثواني وتختفي — افتكرها واكتبها صح! كل مستوى رقم أطول. غلطة واحدة بتنهي اللعبة.</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const lvlEl = document.getElementById('lvl'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const AR = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+let W, H, dpr;
+let level, digits, entered, phase, playing = false;
+let best = +(localStorage.getItem('nemra_best')||0);
+bestEl.textContent = 'أحسن: ' + best;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function newLevel(){
+  const n = Math.min(3 + level - 1, 9);
+  digits = '';
+  for (let i = 0; i < n; i++) digits += AR[Math.floor(Math.random()*10)];
+  entered = '';
+  phase = 'show';
+  lvlEl.textContent = 'المستوى: ' + level;
+  setTimeout(function(){ if (phase === 'show') phase = 'input'; }, 2600);
+}
+function keyRect(k){
+  const cols = 3, kw = Math.min(W*0.24, 96), kh = 64, gap = 14;
+  const order = ['١','٢','٣','٤','٥','٦','٧','٨','٩','٠'];
+  const i = order.indexOf(k);
+  const x0 = W/2 - (cols*kw + (cols-1)*gap)/2;
+  const y0 = H*0.42;
+  return { x: x0 + (i%3)*(kw+gap), y: y0 + Math.floor(i/3)*(kh+gap), w: kw, h: kh };
+}
+c.addEventListener('pointerdown', function(e){
+  if (!playing || phase !== 'input') return;
+  for (const k of ['١','٢','٣','٤','٥','٦','٧','٨','٩','٠']){
+    const r = keyRect(k);
+    if (e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h){
+      entered += k;
+      if (entered.length >= digits.length){
+        if (entered === digits){ level++; newLevel(); }
+        else gameOver();
+      }
+      return;
+    }
+  }
+});
+function gameOver(){
+  playing = false; phase = 'over';
+  const sc = level - 1;
+  if (sc > best){ best = sc; localStorage.setItem('nemra_best', best); bestEl.textContent = 'أحسن: ' + best; }
+  msg.textContent = 'النمرة كانت ' + digits + ' — وصلت للمستوى ' + sc;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#12233a'; x.fillRect(0, 0, W, H);
+  const pw = Math.min(W*0.8, 340), ph = 120, px = W/2 - pw/2, py = H*0.12;
+  x.fillStyle = '#f6f6f2';
+  x.beginPath(); x.roundRect(px, py, pw, ph, 14); x.fill();
+  x.fillStyle = '#2e5ea8';
+  x.beginPath(); x.roundRect(px, py, pw, 26, [14,14,0,0]); x.fill();
+  x.fillStyle = '#fff'; x.font = '700 15px Tajawal, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText('مصر | EGYPT', W/2, py + 13);
+  x.fillStyle = '#12233a'; x.font = '800 52px Tajawal, sans-serif';
+  if (phase === 'show' || phase === 'over') x.fillText(digits, W/2, py + ph/2 + 14);
+  else {
+    x.font = '800 40px Tajawal, sans-serif';
+    x.fillText(entered + '؟'.repeat(digits.length - entered.length), W/2, py + ph/2 + 14);
+  }
+  if (phase === 'input'){
+    for (const k of ['١','٢','٣','٤','٥','٦','٧','٨','٩','٠']){
+      const r = keyRect(k);
+      x.fillStyle = '#24405e';
+      x.beginPath(); x.roundRect(r.x, r.y, r.w, r.h, 12); x.fill();
+      x.fillStyle = '#dcebff'; x.font = '700 26px Tajawal, sans-serif';
+      x.fillText(k, r.x + r.w/2, r.y + r.h/2 + 2);
+    }
+  } else if (phase === 'show'){
+    x.fillStyle = '#8fc6ff'; x.font = '700 17px Tajawal, sans-serif';
+    x.fillText('افتكر النمرة...', W/2, py + ph + 34);
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  playing = true; level = 1;
+  newLevel();
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
