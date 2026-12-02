@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>الكوبري | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#0d2440;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,20,36,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#7fc4ff}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#0d2440;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="best">أحسن نتيجة: 0</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>الكوبري</h1>
+ <p>دوس واستمر عشان تطوّل العمود، وارفع إيدك يقع يعمل كوبري! لو طالع على النقط الحمرا نقطة إضافية. أقصر أو أطول من اللازم... التوكتوك هيقع في النيل!</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+let W, H, dpr;
+let cur, nxt, len = 0, ang = 0, phase = 'grow', holding = false, carX = 0, carY = 0, carVY = 0, score = 0, playing = false;
+let best = +(localStorage.getItem('kobari_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function gy(){ return H*0.62; }
+function genNext(){
+  const gap = 50 + Math.random()*Math.min(W*0.35, 160);
+  const w = 40 + Math.random()*50;
+  return { x: Math.min(cur.x + cur.w + gap, W - w - 8), w: w };
+}
+function reset(){
+  cur = { x: 30, w: 80 };
+  nxt = genNext();
+  len = 0; ang = 0; phase = 'grow'; score = 0; carVY = 0;
+  carX = cur.x + cur.w - 34; carY = gy();
+  scoreEl.textContent = '0';
+}
+function baseX(){ return cur.x + cur.w; }
+function stickEnd(){ return baseX() + len; }
+c.addEventListener('pointerdown', function(){ if (playing && phase === 'grow') holding = true; });
+addEventListener('pointerup', function(){ if (holding && phase === 'grow'){ holding = false; phase = 'stickfall'; } });
+function step(){
+  if (!playing) return;
+  if (phase === 'grow' && holding){ len = Math.min(len + 3.4, H*0.6); }
+  else if (phase === 'stickfall'){
+    ang += 6;
+    if (ang >= 90){ ang = 90; phase = 'walk'; }
+  }
+  else if (phase === 'walk'){
+    carX += 3;
+    const end = stickEnd();
+    if (carX + 30 > end){
+      if (end >= nxt.x && end <= nxt.x + nxt.w){
+        if (carX + 30 >= nxt.x + nxt.w/2){
+          const bonus = Math.abs(end - (nxt.x + nxt.w/2)) <= 9 ? 2 : 1;
+          score += bonus; scoreEl.textContent = score;
+          cur = { x: nxt.x, w: nxt.w };
+          nxt = genNext();
+          len = 0; ang = 0; phase = 'grow';
+          carX = cur.x + cur.w - 34;
+        }
+      } else { phase = 'carfall'; carVY = 0; }
+    }
+  }
+  else if (phase === 'carfall'){
+    carVY += 0.5; carY += carVY;
+    if (carY > H + 60) gameOver();
+  }
+}
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('kobari_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'وقع في النيل! نتيجتك: ' + score;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function drawCar(cx, cy){
+  x.fillStyle = '#ffd75e';
+  x.beginPath(); x.roundRect(cx, cy - 30, 34, 20, 6); x.fill();
+  x.fillStyle = '#222';
+  x.beginPath(); x.roundRect(cx + 4, cy - 38, 18, 12, 4); x.fill();
+  x.beginPath(); x.arc(cx + 8, cy - 8, 6, 0, 7); x.fill();
+  x.beginPath(); x.arc(cx + 26, cy - 8, 6, 0, 7); x.fill();
+}
+function draw(){
+  x.fillStyle = '#0d2440'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#123a63';
+  x.fillRect(0, gy(), W, H - gy());
+  x.strokeStyle = 'rgba(127,196,255,.25)'; x.lineWidth = 2;
+  for (let i = 0; i < 4; i++){
+    const wy = gy() + 40 + i*36;
+    x.beginPath();
+    for (let wx = 0; wx <= W; wx += 8) x.lineTo(wx, wy + Math.sin(wx/26 + i)*3);
+    x.stroke();
+  }
+  for (const p of [cur, nxt]){
+    x.fillStyle = '#8a5a2b';
+    x.beginPath(); x.roundRect(p.x, gy() - 6, p.w, 10, 3); x.fill();
+    x.fillRect(p.x + p.w/2 - 5, gy() + 4, 10, 46);
+  }
+  x.fillStyle = '#e04545';
+  x.fillRect(nxt.x + nxt.w/2 - 9, gy() - 6, 18, 10);
+  if (len > 0){
+    x.save();
+    x.translate(baseX(), gy() - 6);
+    x.rotate(ang * Math.PI/180);
+    x.fillStyle = '#d8cfc2';
+    x.fillRect(-3, -len, 6, len);
+    x.restore();
+  }
+  drawCar(carX, carY);
+  x.fillStyle = '#bfe3ff';
+  x.font = '700 15px Tajawal, sans-serif'; x.textAlign = 'center';
+  if (phase === 'grow' && !holding && playing) x.fillText('دوس واستمر', W/2, gy() - 60);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){ overlay.style.display = 'none'; playing = true; reset(); }
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

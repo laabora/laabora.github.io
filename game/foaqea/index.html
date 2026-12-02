@@ -32,8 +32,19 @@
   a.cover { display:block; text-decoration:none; color:inherit; }
   .game img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:16px; display:block; box-shadow:0 3px 10px rgba(0,0,0,.13); }
   .game h3 { margin:7px 0 0; font-size:14px; font-weight:300; color:var(--ink2); }
+  .meta { text-align:center; margin-top:18px; }
+  #rate { font-size:27px; color:#e8a33d; cursor:pointer; letter-spacing:2px; }
+  #rate span { padding:0 2px; }
+  .metasub { font-size:13px; color:var(--ink2); margin-top:4px; }
+  .share { margin-top:14px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .sh { padding:9px 22px; border-radius:12px; font-size:15px; font-weight:700; text-decoration:none; color:#fff; }
+  .sh.wa { background:#1faa55; }
+  .sh.fb { background:#1877f2; }
   footer { text-align:center; color:var(--ink2); font-size:12px; margin-top:36px; }
 </style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "VideoGame", "name": "فقاعات المدفع", "description": "صوّب المدفع وارمي الفقاعات! ٣ فقاعات من نفس اللون بتتفجر والمعلقة بتقع. متسيبهاش توصل لتحت!", "url": "https://laabora.github.io/game/foaqea/", "image": "https://laabora.github.io/img/foaqea.jpg", "inLanguage": "ar", "genre": "أطفال", "gamePlatform": "Web Browser", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EGP"}}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -42,10 +53,19 @@
     <img src="/img/foaqea.jpg" alt="فقاعات المدفع">
     <h1>فقاعات المدفع</h1>
     <div class="cta">
-      <a class="play" href="/games/foaqea/">العب</a>
+      <a class="play" id="playbtn" href="/games/foaqea/">العب</a>
       <a class="dl" href="/games/foaqea/index.html" download="فقاعات المدفع.html">نزّل التطبيق</a>
     </div>
     <p class="desc">صوّب المدفع وارمي الفقاعات! ٣ فقاعات من نفس اللون بتتفجر والمعلقة بتقع. متسيبهاش توصل لتحت!</p>
+    <div class="meta">
+      <div id="rate" dir="ltr"><span>☆</span><span>☆</span><span>☆</span><span>☆</span><span>☆</span></div>
+      <div id="ratety" class="metasub">قيّم اللعبة</div>
+      <div id="plays" class="metasub"></div>
+      <div class="share">
+        <a id="share-wa" class="sh wa" target="_blank" rel="noopener">شارك واتساب</a>
+        <a id="share-fb" class="sh fb" target="_blank" rel="noopener">شارك فيسبوك</a>
+      </div>
+    </div>
   </div>
   <h2 class="more">ألعاب تانية</h2>
   <div class="grid">
@@ -134,5 +154,6 @@
   </div>
   <footer>LAABORA · ألعاب عربية مجانية</footer>
 </div>
+<script src="/js/game-page.js" data-game="foaqea" data-name="فقاعات المدفع"></script>
 </body>
 </html>

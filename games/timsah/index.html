@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>أسنان التمساح | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#0e2f38;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:manipulation;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,28,34,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#7ee0a3}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#0e2f38;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="best">أحسن نتيجة: 0</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>أسنان التمساح</h1>
+ <p>دوس على سنان التمساح واحدة واحدة... بس في سنة وجعها! لو دوست عليها الفك هيضم. خلّص كل السنان السليمة عشان تكمل للفك اللي بعده!</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+let W, H, dpr;
+let n = 8, teeth = [], sore = 0, score = 0, playing = false, chompT = 0, chomped = false;
+let best = +(localStorage.getItem('timsah_best')||0);
+bestEl.textContent = 'أحسن نتيجة: ' + best;
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function jaw(){ const w = Math.min(W*0.92, 400); return { x: (W-w)/2, w: w, y: H*0.42, h: 90 }; }
+function toothRect(i){
+  const j = jaw(), tw = (j.w - 20)/n;
+  return { x: j.x + 10 + i*tw + 4, y: j.y - 30, w: tw - 8, h: 30 };
+}
+function newRound(){
+  teeth = []; for (let i = 0; i < n; i++) teeth.push(false);
+  sore = Math.floor(Math.random()*n);
+  chomped = false; chompT = 0;
+}
+function reset(){ n = 8; score = 0; scoreEl.textContent = '0'; newRound(); }
+c.addEventListener('pointerdown', function(e){
+  if (!playing || chompT) return;
+  for (let i = 0; i < n; i++){
+    if (teeth[i]) continue;
+    const r = toothRect(i);
+    if (e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y - 10 && e.clientY <= r.y + r.h + 10){
+      if (i === sore){ chompT = Date.now(); }
+      else {
+        teeth[i] = true; score += 10; scoreEl.textContent = score;
+        if (teeth.filter(Boolean).length === n - 1){
+          score += 50; scoreEl.textContent = score;
+          n = Math.min(n + 1, 14);
+          newRound();
+        }
+      }
+      return;
+    }
+  }
+});
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('timsah_best', best); bestEl.textContent = 'أحسن نتيجة: ' + best; }
+  msg.textContent = 'ضم عليك! نتيجتك: ' + score;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#0e2f38'; x.fillRect(0, 0, W, H);
+  const j = jaw();
+  let gap = 85;
+  if (chompT){
+    const t = Math.min((Date.now() - chompT)/250, 1);
+    gap = 85 * (1 - t);
+    if (t >= 1 && !chomped){ chomped = true; setTimeout(gameOver, 500); }
+  }
+  x.fillStyle = '#2e8b57';
+  x.beginPath(); x.roundRect(j.x - 14, j.y + 10, j.w + 28, j.h, 22); x.fill();
+  for (let i = 0; i < n; i++){
+    const r = toothRect(i);
+    if (teeth[i]) continue;
+    x.fillStyle = '#fff8e7';
+    x.beginPath();
+    x.moveTo(r.x, j.y + 12);
+    x.lineTo(r.x + r.w, j.y + 12);
+    x.lineTo(r.x + r.w/2, j.y + 12 - r.h);
+    x.closePath(); x.fill();
+    x.strokeStyle = '#d8cfae'; x.lineWidth = 1.5; x.stroke();
+  }
+  const upY = j.y - gap - 46;
+  x.fillStyle = '#3ba05f';
+  x.beginPath(); x.roundRect(j.x - 20, upY, j.w + 40, 56, 24); x.fill();
+  x.fillStyle = '#fff';
+  x.beginPath(); x.arc(j.x + j.w*0.28, upY - 6, 13, 0, 7); x.fill();
+  x.beginPath(); x.arc(j.x + j.w*0.72, upY - 6, 13, 0, 7); x.fill();
+  x.fillStyle = '#123';
+  const look = chompT ? 0 : 4;
+  x.beginPath(); x.arc(j.x + j.w*0.28 + look, upY - 4, 6, 0, 7); x.fill();
+  x.beginPath(); x.arc(j.x + j.w*0.72 - look, upY - 4, 6, 0, 7); x.fill();
+  if (!chompT){
+    x.fillStyle = '#d8f4e2';
+    x.font = '700 17px Tajawal, sans-serif'; x.textAlign = 'center';
+    x.fillText('فاضل ' + (n - 1 - teeth.filter(Boolean).length) + ' سنة سليمة', W/2, j.y + j.h + 60);
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){ overlay.style.display = 'none'; playing = true; reset(); }
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

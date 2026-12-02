@@ -53,6 +53,14 @@
   .steps .note { background:var(--page); border-radius:12px; padding:12px 16px; font-size:14px; color:var(--ink2); margin-bottom:12px; }
   ol.install { margin:0; padding-inline-start:22px; }
   ol.install li { margin:8px 0; font-size:15px; }
+  .toolbar { margin:10px 0 18px; }
+  #gsearch { width:100%; padding:12px 16px; border:1px solid var(--hair); border-radius:14px; font-family:inherit; font-size:16px; background:var(--card); color:var(--ink); }
+  .chips { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .chip { padding:8px 18px; border-radius:20px; border:1px solid var(--hair); background:var(--card); color:var(--ink2); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; }
+  .chip.on { background:var(--teal); color:#fff; border-color:var(--teal); }
+  .feat { display:grid; grid-template-columns:repeat(2,1fr); gap:18px 12px; margin-bottom:8px; }
+  .feat .game { text-align:center; }
+  #installbtn { display:none; margin-top:14px; padding:11px 28px; border-radius:14px; border:0; background:var(--ink); color:#fff; font-size:16px; font-weight:700; cursor:pointer; font-family:inherit; }
   footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:40px; }
 </style>
 </head>
@@ -63,259 +71,283 @@
     <h1>LAABORA</h1>
     <p class="tag">٨٣ لعبة عربية مجانية</p>
     <p class="intro">ألعاب عربية لكل العيلة. العب على طول من المتصفح، أو نزّل اللعبة على موبايلك الأندرويد.</p>
+      <button id="installbtn">نزّل التطبيق على موبايلك</button>
   </header>
 
   <main>
+  <h2 class="section">لعبة اليوم</h2>
+    <p class="sub">لعبة جديدة كل يوم</p>
+    <div class="feat"><div class="game" id="gotd"><a class="cover" href="game/madfaa/"><img class="thumb" src="img/madfaa.jpg" alt="مدفع البالونات"><h3>مدفع البالونات</h3></a></div></div>
+    <h2 class="section">أحدث الألعاب</h2>
+    <p class="sub">آخر ما اتضاف</p>
+    <div class="grid">
+      <div class="game"><a class="cover" href="game/foaqea/"><img class="thumb" src="img/foaqea.jpg" alt="فقاعات المدفع" loading="lazy"><h3>فقاعات المدفع</h3></a></div>
+      <div class="game"><a class="cover" href="game/halawani/"><img class="thumb" src="img/halawani.jpg" alt="الحلواني" loading="lazy"><h3>الحلواني</h3></a></div>
+      <div class="game"><a class="cover" href="game/haraf/"><img class="thumb" src="img/haraf.jpg" alt="اصطاد الحروف" loading="lazy"><h3>اصطاد الحروف</h3></a></div>
+      <div class="game"><a class="cover" href="game/qahwa/"><img class="thumb" src="img/qahwa.jpg" alt="صبّ القهوة" loading="lazy"><h3>صبّ القهوة</h3></a></div>
+      <div class="game"><a class="cover" href="game/sada/"><img class="thumb" src="img/sada.jpg" alt="صدى الألوان" loading="lazy"><h3>صدى الألوان</h3></a></div>
+      <div class="game"><a class="cover" href="game/madfaa/"><img class="thumb" src="img/madfaa.jpg" alt="مدفع البالونات" loading="lazy"><h3>مدفع البالونات</h3></a></div>
+    </div>
     <h2 class="section">الألعاب</h2>
     <p class="sub">كل الألعاب</p>
-    <div class="grid">
-      <div class="game">
+    <div class="toolbar">
+      <input id="gsearch" type="search" placeholder="دوّر على لعبة...">
+      <div class="chips">
+        <button class="chip on" data-cat="all">الكل</button>
+        <button class="chip" data-cat="fun">تسلية</button>
+        <button class="chip" data-cat="kids">أطفال</button>
+        <button class="chip" data-cat="brain">ذكاء</button>
+        <button class="chip" data-cat="group">جماعية</button>
+      </div>
+    </div>
+    <div class="grid" id="all-games">
+      <div class="game" data-cat="kids" data-name="فقاعات المدفع">
         <a class="cover" href="game/foaqea/"><img class="thumb" src="img/foaqea.jpg" alt="فقاعات المدفع" loading="lazy"><h3>فقاعات المدفع</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="الحلواني">
         <a class="cover" href="game/halawani/"><img class="thumb" src="img/halawani.jpg" alt="الحلواني" loading="lazy"><h3>الحلواني</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="اصطاد الحروف">
         <a class="cover" href="game/haraf/"><img class="thumb" src="img/haraf.jpg" alt="اصطاد الحروف" loading="lazy"><h3>اصطاد الحروف</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="صبّ القهوة">
         <a class="cover" href="game/qahwa/"><img class="thumb" src="img/qahwa.jpg" alt="صبّ القهوة" loading="lazy"><h3>صبّ القهوة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صدى الألوان">
         <a class="cover" href="game/sada/"><img class="thumb" src="img/sada.jpg" alt="صدى الألوان" loading="lazy"><h3>صدى الألوان</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="رمي السكاكين">
         <a class="cover" href="game/sakakin/"><img class="thumb" src="img/sakakin.jpg" alt="رمي السكاكين" loading="lazy"><h3>رمي السكاكين</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="الدائرة الملونة">
         <a class="cover" href="game/daera/"><img class="thumb" src="img/daera.jpg" alt="الدائرة الملونة" loading="lazy"><h3>الدائرة الملونة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="وصّل المواسير">
         <a class="cover" href="game/masoura/"><img class="thumb" src="img/masoura.jpg" alt="وصّل المواسير" loading="lazy"><h3>وصّل المواسير</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="الدومينو">
         <a class="cover" href="game/domino/"><img class="thumb" src="img/domino.jpg" alt="الدومينو" loading="lazy"><h3>الدومينو</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="مدفع البالونات">
         <a class="cover" href="game/madfaa/"><img class="thumb" src="img/madfaa.jpg" alt="مدفع البالونات" loading="lazy"><h3>مدفع البالونات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="الحطّاب">
         <a class="cover" href="game/hattab/"><img class="thumb" src="img/hattab.jpg" alt="الحطّاب" loading="lazy"><h3>الحطّاب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="سباق القوارب">
         <a class="cover" href="game/qawarib/"><img class="thumb" src="img/qawarib.jpg" alt="سباق القوارب" loading="lazy"><h3>سباق القوارب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صانع الكشري">
         <a class="cover" href="game/koshary/"><img class="thumb" src="img/koshary.jpg" alt="صانع الكشري" loading="lazy"><h3>صانع الكشري</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صيد بالمغناطيس">
         <a class="cover" href="game/maghnatees/"><img class="thumb" src="img/maghnatees.jpg" alt="صيد بالمغناطيس" loading="lazy"><h3>صيد بالمغناطيس</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="فرن البلدي">
         <a class="cover" href="game/furn/"><img class="thumb" src="img/furn.jpg" alt="فرن البلدي" loading="lazy"><h3>فرن البلدي</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="فك الكود">
         <a class="cover" href="game/fakkak/"><img class="thumb" src="img/fakkak.jpg" alt="فك الكود" loading="lazy"><h3>فك الكود</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="رمي السهام">
         <a class="cover" href="game/sahm/"><img class="thumb" src="img/sahm.jpg" alt="رمي السهام" loading="lazy"><h3>رمي السهام</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="سباق الهجن">
         <a class="cover" href="game/hajin/"><img class="thumb" src="img/hajin.jpg" alt="سباق الهجن" loading="lazy"><h3>سباق الهجن</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صيد البط">
         <a class="cover" href="game/batt/"><img class="thumb" src="img/batt.jpg" alt="صيد البط" loading="lazy"><h3>صيد البط</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="منجم الجواهر">
         <a class="cover" href="game/gawhara/"><img class="thumb" src="img/gawhara.jpg" alt="منجم الجواهر" loading="lazy"><h3>منجم الجواهر</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="صبّ المية">
         <a class="cover" href="game/mayya/"><img class="thumb" src="img/mayya.jpg" alt="صبّ المية" loading="lazy"><h3>صبّ المية</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="هوكي الطاولة">
         <a class="cover" href="game/hawaki/"><img class="thumb" src="img/hawaki.jpg" alt="هوكي الطاولة" loading="lazy"><h3>هوكي الطاولة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="قطار السكة">
         <a class="cover" href="game/qitar/"><img class="thumb" src="img/qitar.jpg" alt="قطار السكة" loading="lazy"><h3>قطار السكة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="حلوى بلدي">
         <a class="cover" href="game/halawa/"><img class="thumb" src="img/halawa.jpg" alt="حلوى بلدي" loading="lazy"><h3>حلوى بلدي</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="عامل التوصيل">
         <a class="cover" href="game/tawseel/"><img class="thumb" src="img/tawseel.jpg" alt="عامل التوصيل" loading="lazy"><h3>عامل التوصيل</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="شد الحبل">
         <a class="cover" href="game/shadd/"><img class="thumb" src="img/shadd.jpg" alt="شد الحبل" loading="lazy"><h3>شد الحبل</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="سلة المحترفين">
         <a class="cover" href="game/salla/"><img class="thumb" src="img/salla.jpg" alt="سلة المحترفين" loading="lazy"><h3>سلة المحترفين</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="دمج الفاكهة">
         <a class="cover" href="game/damag/"><img class="thumb" src="img/damag.jpg" alt="دمج الفاكهة" loading="lazy"><h3>دمج الفاكهة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="سلم وثعبان">
         <a class="cover" href="game/salam/"><img class="thumb" src="img/salam.jpg" alt="سلم وثعبان" loading="lazy"><h3>سلم وثعبان</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="حجر ورقة مقص">
         <a class="cover" href="game/hagar/"><img class="thumb" src="img/hagar.jpg" alt="حجر ورقة مقص" loading="lazy"><h3>حجر ورقة مقص</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="زجزاج">
         <a class="cover" href="game/zigzag/"><img class="thumb" src="img/zigzag.jpg" alt="زجزاج" loading="lazy"><h3>زجزاج</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="كورة الألوان">
         <a class="cover" href="game/koraa/"><img class="thumb" src="img/koraa.jpg" alt="كورة الألوان" loading="lazy"><h3>كورة الألوان</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="موقف العربيات">
         <a class="cover" href="game/mawgif/"><img class="thumb" src="img/mawgif.jpg" alt="موقف العربيات" loading="lazy"><h3>موقف العربيات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="كوّن كلمات">
         <a class="cover" href="game/kalimat/"><img class="thumb" src="img/kalimat.jpg" alt="كوّن كلمات" loading="lazy"><h3>كوّن كلمات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="أعلى ولا أقل">
         <a class="cover" href="game/karta/"><img class="thumb" src="img/karta.jpg" alt="أعلى ولا أقل" loading="lazy"><h3>أعلى ولا أقل</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="بلاط البيانو">
         <a class="cover" href="game/piano/"><img class="thumb" src="img/piano.jpg" alt="بلاط البيانو" loading="lazy"><h3>بلاط البيانو</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="فين الكورة؟">
         <a class="cover" href="game/akwab/"><img class="thumb" src="img/akwab.jpg" alt="فين الكورة؟" loading="lazy"><h3>فين الكورة؟</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="اللوحة المنزلقة">
         <a class="cover" href="game/slide/"><img class="thumb" src="img/slide.jpg" alt="اللوحة المنزلقة" loading="lazy"><h3>اللوحة المنزلقة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="بولينج">
         <a class="cover" href="game/bawling/"><img class="thumb" src="img/bawling.jpg" alt="بولينج" loading="lazy"><h3>بولينج</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="هبوط على القمر">
         <a class="cover" href="game/qamar/"><img class="thumb" src="img/qamar.jpg" alt="هبوط على القمر" loading="lazy"><h3>هبوط على القمر</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="طابة وحيطة">
         <a class="cover" href="game/taba/"><img class="thumb" src="img/taba.jpg" alt="طابة وحيطة" loading="lazy"><h3>طابة وحيطة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="اضرب واكسب">
         <a class="cover" href="game/edrab/"><img class="thumb" src="img/edrab.jpg" alt="اضرب واكسب" loading="lazy"><h3>اضرب واكسب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="٤ تكسب">
         <a class="cover" href="game/arbaa/"><img class="thumb" src="img/arbaa.jpg" alt="٤ تكسب" loading="lazy"><h3>٤ تكسب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="ألوان">
         <a class="cover" href="game/alwan/"><img class="thumb" src="img/alwan.jpg" alt="ألوان" loading="lazy"><h3>ألوان</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="كنز الألغام">
         <a class="cover" href="game/algham/"><img class="thumb" src="img/algham.jpg" alt="كنز الألغام" loading="lazy"><h3>كنز الألغام</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="سباق السرعة">
         <a class="cover" href="game/sarie/"><img class="thumb" src="img/sarie.jpg" alt="سباق السرعة" loading="lazy"><h3>سباق السرعة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="رالي الصحراء">
         <a class="cover" href="game/rally/"><img class="thumb" src="img/rally.jpg" alt="رالي الصحراء" loading="lazy"><h3>رالي الصحراء</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="حامي القاعدة">
         <a class="cover" href="game/hamy/"><img class="thumb" src="img/hamy.jpg" alt="حامي القاعدة" loading="lazy"><h3>حامي القاعدة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="دبابات التدريب">
         <a class="cover" href="game/dababat/"><img class="thumb" src="img/dababat.jpg" alt="دبابات التدريب" loading="lazy"><h3>دبابات التدريب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="بنّاء البلوكات">
         <a class="cover" href="game/banna/"><img class="thumb" src="img/banna.jpg" alt="بنّاء البلوكات" loading="lazy"><h3>بنّاء البلوكات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="القفز بالحبل">
         <a class="cover" href="game/habl/"><img class="thumb" src="img/habl.jpg" alt="القفز بالحبل" loading="lazy"><h3>القفز بالحبل</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="انقذ الفضائي">
         <a class="cover" href="game/fadai/"><img class="thumb" src="img/fadai.jpg" alt="انقذ الفضائي" loading="lazy"><h3>انقذ الفضائي</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="ميني جولف">
         <a class="cover" href="game/golf/"><img class="thumb" src="img/golf.jpg" alt="ميني جولف" loading="lazy"><h3>ميني جولف</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="حارس المرمى">
         <a class="cover" href="game/hares/"><img class="thumb" src="img/hares.jpg" alt="حارس المرمى" loading="lazy"><h3>حارس المرمى</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="الكنز الغارق">
         <a class="cover" href="game/kanz/"><img class="thumb" src="img/kanz.jpg" alt="الكنز الغارق" loading="lazy"><h3>الكنز الغارق</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="القوس والبالون">
         <a class="cover" href="game/qaws/"><img class="thumb" src="img/qaws.jpg" alt="القوس والبالون" loading="lazy"><h3>القوس والبالون</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="المتاهة">
         <a class="cover" href="game/mataha/"><img class="thumb" src="img/mataha.jpg" alt="المتاهة" loading="lazy"><h3>المتاهة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="البيض والسلة">
         <a class="cover" href="game/bayd/"><img class="thumb" src="img/bayd.jpg" alt="البيض والسلة" loading="lazy"><h3>البيض والسلة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="عبور الطريق">
         <a class="cover" href="game/tareeq/"><img class="thumb" src="img/tareeq.jpg" alt="عبور الطريق" loading="lazy"><h3>عبور الطريق</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="مكعب القفز">
         <a class="cover" href="game/mukaab/"><img class="thumb" src="img/mukaab.jpg" alt="مكعب القفز" loading="lazy"><h3>مكعب القفز</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صياد السمك">
         <a class="cover" href="game/sayyad/"><img class="thumb" src="img/sayyad.jpg" alt="صياد السمك" loading="lazy"><h3>صياد السمك</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="قافز المنصات">
         <a class="cover" href="game/qafiz/"><img class="thumb" src="img/qafiz.jpg" alt="قافز المنصات" loading="lazy"><h3>قافز المنصات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="سقوط المكعبات">
         <a class="cover" href="game/mukabbat/"><img class="thumb" src="img/mukabbat.jpg" alt="سقوط المكعبات" loading="lazy"><h3>سقوط المكعبات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صيد البالونات">
         <a class="cover" href="game/balloonat/"><img class="thumb" src="img/balloonat.jpg" alt="صيد البالونات" loading="lazy"><h3>صيد البالونات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="قطّع الفاكهة">
         <a class="cover" href="game/qatta/"><img class="thumb" src="img/qatta.jpg" alt="قطّع الفاكهة" loading="lazy"><h3>قطّع الفاكهة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="group" data-name="لمّة جماعية">
         <a class="cover" href="game/lamma/"><img class="thumb" src="img/lamma.jpg" alt="لمّة جماعية" loading="lazy"><h3>لمّة جماعية</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="الغرفة المقفولة">
         <a class="cover" href="game/ghorfa/"><img class="thumb" src="img/ghorfa.jpg" alt="الغرفة المقفولة" loading="lazy"><h3>الغرفة المقفولة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="فكّر بسرعة">
         <a class="cover" href="game/fakkar/"><img class="thumb" src="img/fakkar.jpg" alt="فكّر بسرعة" loading="lazy"><h3>فكّر بسرعة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="توتو لاند">
         <a class="cover" href="game/toto/"><img class="thumb" src="img/toto.jpg" alt="توتو لاند" loading="lazy"><h3>توتو لاند</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="لعبة الفقاعات">
         <a class="cover" href="game/bubbles2/"><img class="thumb" src="img/bubbles2.jpg" alt="لعبة الفقاعات" loading="lazy"><h3>لعبة الفقاعات</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="مزرعتي الصغيرة">
         <a class="cover" href="game/mazraa/"><img class="thumb" src="img/mazraa.jpg" alt="مزرعتي الصغيرة" loading="lazy"><h3>مزرعتي الصغيرة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="بُرج">
         <a class="cover" href="game/borg/"><img class="thumb" src="img/borg.jpg" alt="بُرج" loading="lazy"><h3>بُرج</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="قفزة النجمة">
         <a class="cover" href="game/orbit/"><img class="thumb" src="img/orbit.jpg" alt="قفزة النجمة" loading="lazy"><h3>قفزة النجمة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="اجري واقفز">
         <a class="cover" href="game/egri/"><img class="thumb" src="img/egri.jpg" alt="اجري واقفز" loading="lazy"><h3>اجري واقفز</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="الثعبان">
         <a class="cover" href="game/sanabel/"><img class="thumb" src="img/sanabel.jpg" alt="الثعبان" loading="lazy"><h3>الثعبان</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="2048">
         <a class="cover" href="game/lughbat/"><img class="thumb" src="img/lughbat.jpg" alt="2048" loading="lazy"><h3>2048</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="لعبة الذاكرة">
         <a class="cover" href="game/zakira/"><img class="thumb" src="img/zakira.jpg" alt="لعبة الذاكرة" loading="lazy"><h3>لعبة الذاكرة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="كسر الطوب">
         <a class="cover" href="game/tobb/"><img class="thumb" src="img/tobb.jpg" alt="كسر الطوب" loading="lazy"><h3>كسر الطوب</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="سباق التفادي">
         <a class="cover" href="game/sayarat/"><img class="thumb" src="img/sayarat.jpg" alt="سباق التفادي" loading="lazy"><h3>سباق التفادي</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="الطيارة">
         <a class="cover" href="game/tayara/"><img class="thumb" src="img/tayara.jpg" alt="الطيارة" loading="lazy"><h3>الطيارة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="kids" data-name="صيد الفاكهة">
         <a class="cover" href="game/fakaha/"><img class="thumb" src="img/fakaha.jpg" alt="صيد الفاكهة" loading="lazy"><h3>صيد الفاكهة</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="brain" data-name="إكس-أو">
         <a class="cover" href="game/xo/"><img class="thumb" src="img/xo.jpg" alt="إكس-أو" loading="lazy"><h3>إكس-أو</h3></a>
       </div>
-      <div class="game">
+      <div class="game" data-cat="fun" data-name="حارس الفضاء">
         <a class="cover" href="game/fadaa/"><img class="thumb" src="img/fadaa.jpg" alt="حارس الفضاء" loading="lazy"><h3>حارس الفضاء</h3></a>
       </div>
     </div>
@@ -341,5 +373,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js'); });
 }
 </script>
+<script>window.GAMES = [{"id": "akwab", "name": "فين الكورة؟"}, {"id": "algham", "name": "كنز الألغام"}, {"id": "alwan", "name": "ألوان"}, {"id": "arbaa", "name": "٤ تكسب"}, {"id": "balloonat", "name": "صيد البالونات"}, {"id": "banna", "name": "بنّاء البلوكات"}, {"id": "batt", "name": "صيد البط"}, {"id": "bawling", "name": "بولينج"}, {"id": "bayd", "name": "البيض والسلة"}, {"id": "borg", "name": "بُرج"}, {"id": "bubbles2", "name": "لعبة الفقاعات"}, {"id": "dababat", "name": "دبابات التدريب"}, {"id": "daera", "name": "الدائرة الملونة"}, {"id": "damag", "name": "دمج الفاكهة"}, {"id": "domino", "name": "الدومينو"}, {"id": "edrab", "name": "اضرب واكسب"}, {"id": "egri", "name": "اجري واقفز"}, {"id": "fadaa", "name": "حارس الفضاء"}, {"id": "fadai", "name": "انقذ الفضائي"}, {"id": "fakaha", "name": "صيد الفاكهة"}, {"id": "fakkak", "name": "فك الكود"}, {"id": "fakkar", "name": "فكّر بسرعة"}, {"id": "foaqea", "name": "فقاعات المدفع"}, {"id": "furn", "name": "فرن البلدي"}, {"id": "gawhara", "name": "منجم الجواهر"}, {"id": "ghorfa", "name": "الغرفة المقفولة"}, {"id": "golf", "name": "ميني جولف"}, {"id": "habl", "name": "القفز بالحبل"}, {"id": "hagar", "name": "حجر ورقة مقص"}, {"id": "hajin", "name": "سباق الهجن"}, {"id": "halawa", "name": "حلوى بلدي"}, {"id": "halawani", "name": "الحلواني"}, {"id": "hamy", "name": "حامي القاعدة"}, {"id": "haraf", "name": "اصطاد الحروف"}, {"id": "hares", "name": "حارس المرمى"}, {"id": "hattab", "name": "الحطّاب"}, {"id": "hawaki", "name": "هوكي الطاولة"}, {"id": "kalimat", "name": "كوّن كلمات"}, {"id": "kanz", "name": "الكنز الغارق"}, {"id": "karta", "name": "أعلى ولا أقل"}, {"id": "koraa", "name": "كورة الألوان"}, {"id": "koshary", "name": "صانع الكشري"}, {"id": "lamma", "name": "لمّة جماعية"}, {"id": "lughbat", "name": "2048"}, {"id": "madfaa", "name": "مدفع البالونات"}, {"id": "maghnatees", "name": "صيد بالمغناطيس"}, {"id": "masoura", "name": "وصّل المواسير"}, {"id": "mataha", "name": "المتاهة"}, {"id": "mawgif", "name": "موقف العربيات"}, {"id": "mayya", "name": "صبّ المية"}, {"id": "mazraa", "name": "مزرعتي الصغيرة"}, {"id": "mukaab", "name": "مكعب القفز"}, {"id": "mukabbat", "name": "سقوط المكعبات"}, {"id": "orbit", "name": "قفزة النجمة"}, {"id": "piano", "name": "بلاط البيانو"}, {"id": "qafiz", "name": "قافز المنصات"}, {"id": "qahwa", "name": "صبّ القهوة"}, {"id": "qamar", "name": "هبوط على القمر"}, {"id": "qatta", "name": "قطّع الفاكهة"}, {"id": "qawarib", "name": "سباق القوارب"}, {"id": "qaws", "name": "القوس والبالون"}, {"id": "qitar", "name": "قطار السكة"}, {"id": "rally", "name": "رالي الصحراء"}, {"id": "sada", "name": "صدى الألوان"}, {"id": "sahm", "name": "رمي السهام"}, {"id": "sakakin", "name": "رمي السكاكين"}, {"id": "salam", "name": "سلم وثعبان"}, {"id": "salla", "name": "سلة المحترفين"}, {"id": "sanabel", "name": "الثعبان"}, {"id": "sarie", "name": "سباق السرعة"}, {"id": "sayarat", "name": "سباق التفادي"}, {"id": "sayyad", "name": "صياد السمك"}, {"id": "shadd", "name": "شد الحبل"}, {"id": "slide", "name": "اللوحة المنزلقة"}, {"id": "taba", "name": "طابة وحيطة"}, {"id": "tareeq", "name": "عبور الطريق"}, {"id": "tawseel", "name": "عامل التوصيل"}, {"id": "tayara", "name": "الطيارة"}, {"id": "tobb", "name": "كسر الطوب"}, {"id": "toto", "name": "توتو لاند"}, {"id": "xo", "name": "إكس-أو"}, {"id": "zakira", "name": "لعبة الذاكرة"}, {"id": "zigzag", "name": "زجزاج"}];</script>
+<script src="/js/home.js"></script>
 </body>
 </html>
