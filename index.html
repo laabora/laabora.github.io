@@ -66,6 +66,12 @@
   #randbtn { margin-top:12px; padding:11px 28px; border-radius:14px; border:1px solid var(--hair); background:var(--card); color:var(--ink); font-size:16px; font-weight:700; cursor:pointer; font-family:inherit; }
   #challenge { margin:22px 0 0; background:var(--card); border:1px solid var(--hair); border-radius:16px; padding:14px 18px; font-size:15px; font-weight:600; text-align:center; }
   #challenge a { color:var(--teal); }
+  .badge { display:inline-flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--hair); border-radius:20px; padding:8px 16px; font-size:14px; font-weight:600; margin:4px; }
+  .badge span { font-size:18px; }
+  #offline-badge { display:none; margin-top:10px; background:#e5f4ec; color:#17723f; border-radius:16px; padding:6px 16px; font-size:13px; font-weight:700; }
+  html.dark #offline-badge { background:#173626; color:#7ee0a3; }
+  #chansec { margin-top:26px; background:var(--card); border:1px solid var(--hair); border-radius:16px; padding:16px 20px; text-align:center; font-size:15px; }
+  #chansec a { display:inline-block; margin-top:10px; background:#1faa55; color:#fff; padding:10px 26px; border-radius:12px; font-weight:700; text-decoration:none; }
   .flink { color:var(--ink2); }
   <!-- similar-batch2 -->
   footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:40px; }
@@ -81,10 +87,21 @@
     <p class="intro">ألعاب عربية لكل العيلة. العب على طول من المتصفح، أو نزّل اللعبة على موبايلك الأندرويد.</p>
       <button id="installbtn">نزّل التطبيق على موبايلك</button>
     <button id="randbtn">🎲 لعبة عشوائية</button>
+    <span id="offline-badge">✅ الموقع شغال أوفلاين</span>
   </header>
 
   <main>
   <div id="challenge"></div>
+    <div id="board-sec" style="display:none">
+      <h2 class="section">أحسن نتائجك</h2>
+      <p class="sub">أعلى سكور وصلتله في كل لعبة</p>
+      <div class="grid" id="board-row"></div>
+    </div>
+    <div id="badges-sec" style="display:none">
+      <h2 class="section">أوسمتك</h2>
+      <p class="sub">إنجازاتك على الموقع</p>
+      <div id="badges-row"></div>
+    </div>
     <div id="continue-sec" style="display:none">
       <h2 class="section">كمّل اللعب</h2>
       <p class="sub">آخر ألعاب لعبتها</p>
@@ -382,7 +399,11 @@
     </div>
   </main>
 
-  <footer>LAABORA، ٢٠٢٦. ألعاب جديدة بتتضاف هنا أول بأول.<br><a class="flink" href="/parents/">لأولياء الأمور</a></footer>
+    <div id="chansec">
+    📢 قناة الواتساب لأخبار الألعاب الجديدة — قريبًا
+    <!-- CHANNEL_URL: حط لينك القناة هنا لما يجهز -->
+  </div>
+  <footer>LAABORA، ٢٠٢٦. ألعاب جديدة بتتضاف هنا أول بأول.<br><a class="flink" href="/parents/">لأولياء الأمور</a> · <a class="flink" href="/suggest/">اقترح لعبة</a></footer>
 </div>
 <script>
 if ('serviceWorker' in navigator) {

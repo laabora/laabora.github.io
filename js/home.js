@@ -69,6 +69,42 @@
     tb.textContent = on ? '☀️' : '🌙';
   });
   if (tb && localStorage.getItem('theme') === 'dark') tb.textContent = '☀️';
+
+  var scores = [];
+  list.forEach(function(g){ var b = +localStorage.getItem(g.id + '_best') || 0; if (b > 0) scores.push([b, g]); });
+  scores.sort(function(a, b){ return b[0] - a[0]; });
+  var bs = document.getElementById('board-sec');
+  if (bs && scores.length){
+    document.getElementById('board-row').innerHTML = scores.slice(0, 6).map(function(p){
+      return '<div class="game"><a class="cover" href="game/' + p[1].id + '/"><img class="thumb" src="img/' + p[1].id + '.jpg" alt="' + p[1].name + '" loading="lazy"><h3>' + p[1].name + ' — ' + p[0] + '</h3></a></div>';
+    }).join('');
+    bs.style.display = 'block';
+  }
+  var totalPlays = 0, gamesPlayed = 0, rated = 0;
+  list.forEach(function(g){
+    var p = +localStorage.getItem('plays_' + g.id) || 0;
+    totalPlays += p; if (p) gamesPlayed++;
+    if (+localStorage.getItem('rate_' + g.id) || 0) rated++;
+  });
+  var badges = [];
+  if (gamesPlayed >= 1) badges.push(['🎮', 'أول لعبة']);
+  if (gamesPlayed >= 5) badges.push(['🔥', '٥ ألعاب مختلفة']);
+  if (totalPlays >= 20) badges.push(['🏆', '٢٠ مرة لعب']);
+  if ((+localStorage.getItem('stars_total') || 0) >= 1) badges.push(['⭐', 'نجمة تحدي']);
+  if (rated >= 1) badges.push(['✍️', 'أول تقييم']);
+  var bd = document.getElementById('badges-sec');
+  if (bd && badges.length){
+    document.getElementById('badges-row').innerHTML = badges.map(function(b){
+      return '<div class="badge"><span>' + b[0] + '</span>' + b[1] + '</div>';
+    }).join('');
+    bd.style.display = 'block';
+  }
+  if (navigator.serviceWorker && navigator.serviceWorker.ready){
+    navigator.serviceWorker.ready.then(function(){
+      var ob = document.getElementById('offline-badge');
+      if (ob) ob.style.display = 'inline-block';
+    });
+  }
   var deferred = null;
   window.addEventListener('beforeinstallprompt', function(e){
     e.preventDefault(); deferred = e;

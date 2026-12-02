@@ -1,4 +1,4 @@
-const CACHE = 'laabora-v38';
+const CACHE = 'laabora-v39';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -59,6 +59,7 @@ const PRECACHE = [
   '/games/rally/index.html',
   '/js/home.js',
   '/parents/index.html',
+  '/suggest/index.html',
   '/js/game-page.js',
   '/img/foaqea.jpg',
   '/games/foaqea/index.html',
