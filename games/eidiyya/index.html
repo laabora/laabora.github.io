@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>العيدية | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#0f2a1d;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:none;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,28,19,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#7ee0a3}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#0f2a1d;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="lives">❤️❤️❤️</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>العيدية 🧧</h1>
+ <p>لمّ العيديات اللي نازلة في الشنطة! بس خد بالك من الشبشب اللي بابا رماه — لو لمتّه يخصم قلب. عيد سعيد!</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+let W, H, dpr;
+let falling = [], bagX, score, lives, playing = false, spawnTimer = null, speed;
+let best = +(localStorage.getItem('eidiyya_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); bagX = W/2; }
+addEventListener('resize', resize); resize();
+function updateLives(){ livesEl.textContent = '❤️'.repeat(Math.max(lives,0)) || '💔'; }
+function reset(){ falling = []; score = 0; lives = 3; speed = 2.4; scoreEl.textContent = '0'; updateLives(); }
+function spawn(){
+  if (!playing) return;
+  const bad = Math.random() < 0.25;
+  falling.push({ e: bad ? '👡' : '🧧', bad: bad, x: 30 + Math.random()*(W-60), y: -30, vy: speed + Math.random()*1.4 });
+}
+function step(){
+  if (!playing) return;
+  const by = H - 90;
+  for (let i = falling.length - 1; i >= 0; i--){
+    const f = falling[i];
+    f.y += f.vy;
+    if (Math.abs(f.x - bagX) < 52 && Math.abs(f.y - by) < 30){
+      falling.splice(i, 1);
+      if (f.bad){ lives--; updateLives(); if (lives <= 0){ gameOver(); return; } }
+      else { score += 5; scoreEl.textContent = score; speed += 0.015; }
+    } else if (f.y > H + 30) falling.splice(i, 1);
+  }
+}
+c.addEventListener('pointerdown', function(e){ bagX = e.clientX; });
+c.addEventListener('pointermove', function(e){ if (e.buttons || e.pointerType === 'touch') bagX = e.clientX; });
+function gameOver(){
+  playing = false;
+  clearInterval(spawnTimer);
+  if (score > best){ best = score; localStorage.setItem('eidiyya_best', best); }
+  msg.textContent = 'الشبشب وصلك! جمعت عيدية بـ ' + score + ' نقطة — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#0f2a1d'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '36px serif';
+  for (const f of falling) x.fillText(f.e, f.x, f.y);
+  const by = H - 90;
+  x.font = '52px serif';
+  x.fillText('👜', bagX, by);
+  x.font = '700 15px Tajawal, sans-serif'; x.fillStyle = '#b9e8cd';
+  x.fillText('حرّك الشنطة ولمّ 🧧 — بلاش 👡!', W/2, H - 30);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  clearInterval(spawnTimer);
+  playing = true; reset();
+  spawnTimer = setInterval(spawn, 900);
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

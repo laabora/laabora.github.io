@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>علّق الفانوس | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#131033;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:manipulation;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(15,12,38,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#ffd75e}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#131033;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="lives">❤️❤️❤️</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>علّق الفانوس 🏮</h1>
+ <p>الفانوس بيتأرجح فوق الرف! دوس في الوقت المناسب عشان يقع على الرف. كل مرة الرف بيضيق — ٣ فوانيس في الأرض تخلص اللعبة.</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+let W, H, dpr;
+let score, lives, playing = false, state, swingT, drop, shelfW, shelfX, t0;
+let best = +(localStorage.getItem('fanous_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function pivotY(){ return H*0.12; }
+function ropeL(){ return H*0.28; }
+function shelfY(){ return H*0.72; }
+function updateLives(){ livesEl.textContent = '❤️'.repeat(Math.max(lives,0)) || '💔'; }
+function newSwing(){
+  state = 'swing'; t0 = Date.now();
+  drop = null;
+  shelfW = Math.max(W*0.34 - score*1.2, W*0.14);
+  shelfX = W*0.1 + Math.random()*(W*0.8 - shelfW);
+}
+function reset(){ score = 0; lives = 3; scoreEl.textContent = '0'; updateLives(); newSwing(); }
+function swingX(){
+  const t = (Date.now() - t0)/1000;
+  return W/2 + Math.sin(t*2.2) * W*0.32;
+}
+c.addEventListener('pointerdown', function(){
+  if (!playing || state !== 'swing') return;
+  state = 'drop';
+  drop = { x: swingX(), y: pivotY() + ropeL(), vy: 0 };
+});
+function step(){
+  if (!playing || state !== 'drop') return;
+  drop.vy += 0.45; drop.y += drop.vy;
+  if (drop.y >= shelfY() - 6){
+    if (drop.x >= shelfX && drop.x <= shelfX + shelfW){
+      score += 10; scoreEl.textContent = score;
+      newSwing();
+    } else {
+      lives--; updateLives();
+      if (lives <= 0){ gameOver(); return; }
+      newSwing();
+    }
+  }
+}
+function gameOver(){
+  playing = false;
+  if (score > best){ best = score; localStorage.setItem('fanous_best', best); }
+  msg.textContent = 'الفوانيس وقعت! نتيجتك: ' + score + ' — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function drawFanous(fx, fy, s){
+  x.fillStyle = '#c0392b';
+  x.beginPath(); x.roundRect(fx - s*0.55, fy - s*0.7, s*1.1, s*1.4, s*0.3); x.fill();
+  x.fillStyle = '#ffd75e';
+  x.beginPath(); x.roundRect(fx - s*0.3, fy - s*0.4, s*0.6, s*0.8, s*0.15); x.fill();
+  x.fillStyle = '#e67e22';
+  x.beginPath(); x.roundRect(fx - s*0.4, fy - s*0.85, s*0.8, s*0.18, s*0.08); x.fill();
+  x.beginPath(); x.roundRect(fx - s*0.4, fy + s*0.67, s*0.8, s*0.18, s*0.08); x.fill();
+}
+function draw(){
+  x.fillStyle = '#131033'; x.fillRect(0, 0, W, H);
+  x.font = '22px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let i = 0; i < 10; i++) x.fillText('⭐', (i*83 + 40) % W, 40 + (i*61) % 200);
+  x.fillStyle = '#4a3b2a';
+  x.beginPath(); x.roundRect(shelfX, shelfY(), shelfW, 14, 6); x.fill();
+  x.fillRect(shelfX + 8, shelfY() + 14, 10, H - shelfY() - 14);
+  x.fillRect(shelfX + shelfW - 18, shelfY() + 14, 10, H - shelfY() - 14);
+  if (state === 'swing'){
+    const fx = swingX(), fy = pivotY() + ropeL();
+    x.strokeStyle = '#8a7a5a'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(W/2, pivotY()); x.lineTo(fx, fy); x.stroke();
+    drawFanous(fx, fy, 26);
+  } else if (drop){
+    drawFanous(drop.x, drop.y, 26);
+  }
+  x.fillStyle = '#cfc6ee'; x.font = '700 15px Tajawal, sans-serif';
+  x.fillText('دوس لما الفانوس يبقى فوق الرف', W/2, H - 36);
+}
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+function begin(){ overlay.style.display = 'none'; playing = true; reset(); }
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

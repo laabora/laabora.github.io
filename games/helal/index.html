@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>هلال رمضان | LAABORA</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+ *{margin:0;padding:0;box-sizing:border-box}
+ html,body{height:100%;background:#0b1030;overflow:hidden;font-family:'Tajawal',sans-serif;touch-action:manipulation;user-select:none}
+ canvas{display:block;width:100%;height:100%}
+ #hud{position:fixed;top:8px;right:12px;left:12px;color:#fff;z-index:5;display:flex;justify-content:space-between;font-size:15px;font-weight:700;pointer-events:none}
+ #overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(7,10,32,.94);color:#fff;text-align:center;z-index:10;padding:20px}
+ #overlay h1{font-size:34px;font-weight:800;margin-bottom:10px;color:#ffd75e}
+ #overlay p{font-size:16px;opacity:.9;max-width:340px;line-height:1.7;margin-bottom:20px}
+ #msg{min-height:30px;font-size:22px;font-weight:700;color:#ffd75e;margin-bottom:14px}
+ button{background:#ffd75e;color:#0b1030;border:0;border-radius:14px;padding:14px 44px;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="hud"><span id="time">٦٠</span><span id="score">0</span></div>
+<canvas id="c"></canvas>
+<div id="overlay">
+ <h1>هلال رمضان 🌙</h1>
+ <p>لاقي الهلال وسط النجوم والسحاب والأقمار التانية! دوس عليه بسرعة — كل جولة حاجات أكتر. كم هلال في ٦٠ ثانية؟</p>
+ <div id="msg"></div>
+ <button id="btn">العب</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), timeEl = document.getElementById('time');
+const overlay = document.getElementById('overlay'), btn = document.getElementById('btn'), msg = document.getElementById('msg');
+const DIST = ['🌚','🌝','🌕','⭐','☁️','🌟','✨'];
+let W, H, dpr;
+let items = [], score, secs, round, playing = false, clockTimer = null;
+let best = +(localStorage.getItem('helal_best')||0);
+function resize(){ dpr = Math.min(devicePixelRatio||1,2); W = innerWidth; H = innerHeight; c.width = W*dpr; c.height = H*dpr; x.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function newRound(){
+  round++;
+  const n = Math.min(5 + round*2, 22);
+  items = [];
+  const taken = [];
+  for (let i = 0; i < n; i++){
+    let px, py, ok = false, tries = 0;
+    while (!ok && tries++ < 50){
+      px = 40 + Math.random()*(W-80); py = H*0.15 + Math.random()*(H*0.7);
+      ok = taken.every(t => Math.hypot(px-t[0], py-t[1]) > 62);
+    }
+    taken.push([px, py]);
+    items.push({ e: DIST[Math.floor(Math.random()*DIST.length)], x: px, y: py, s: 30 + Math.random()*16 });
+  }
+  const ti = Math.floor(Math.random()*items.length);
+  items[ti].e = '🌙'; items[ti].target = true;
+}
+function reset(){ score = 0; secs = 60; round = 0; scoreEl.textContent = '0'; timeEl.textContent = '٦٠'; newRound(); }
+c.addEventListener('pointerdown', function(e){
+  if (!playing) return;
+  for (const it of items){
+    if (Math.hypot(e.clientX - it.x, e.clientY - it.y) < 34){
+      if (it.target){ score += 10; scoreEl.textContent = score; newRound(); }
+      return;
+    }
+  }
+});
+function gameOver(){
+  playing = false;
+  clearInterval(clockTimer);
+  if (score > best){ best = score; localStorage.setItem('helal_best', best); }
+  msg.textContent = 'خلص الوقت! لقيت هلال بـ ' + score + ' نقطة — أحسن نتيجة: ' + best;
+  btn.textContent = 'العب تاني';
+  overlay.style.display = 'flex';
+}
+function draw(){
+  x.fillStyle = '#0b1030'; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const it of items){
+    x.font = Math.floor(it.s) + 'px serif';
+    x.fillText(it.e, it.x, it.y);
+  }
+  x.fillStyle = '#aab4e8'; x.font = '700 16px Tajawal, sans-serif';
+  x.fillText('فين الهلال؟ 🌙', W/2, H*0.08);
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+function begin(){
+  overlay.style.display = 'none';
+  clearInterval(clockTimer);
+  playing = true; reset();
+  clockTimer = setInterval(function(){ secs--; timeEl.textContent = secs; if (secs <= 0) gameOver(); }, 1000);
+}
+btn.onclick = begin;
+if (location.search.indexOf('play=1') >= 0) begin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
