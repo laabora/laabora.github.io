@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>حامي المدينة 3D | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; background:#1a1a2e; font-family:'Tajawal','Segoe UI',Tahoma,sans-serif; }
+  #c { display:block; width:100%; height:100%; touch-action:none; }
+  #hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; padding:10px 14px; color:#fff; font-size:15px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.5); pointer-events:none; z-index:2; }
+  #msg { position:fixed; top:38%; left:0; right:0; text-align:center; color:#fff; font-size:28px; font-weight:800; text-shadow:0 2px 8px rgba(0,0,0,.6); pointer-events:none; z-index:2; }
+  #hint { position:fixed; bottom:14%; left:0; right:0; text-align:center; color:#fff; opacity:.85; font-size:15px; pointer-events:none; z-index:2; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(16,16,36,.88); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:32px; margin-bottom:10px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.8; margin-bottom:22px; }
+  #overlay button { background:#ffd75e; color:#1a1a2e; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">النقاط: 0</span><span id="hearts">❤️❤️❤️</span></div>
+<div id="msg"></div>
+<div id="hint">دوس على البراميل قبل ما توصل البوابة! 🎯</div>
+<div id="overlay">
+  <h1>حامي المدينة 3D 🏰</h1>
+  <p>براميل التدريب بتتدحرج ناحية بوابة المدينة! دوس على أي برميل عشان تضربه من المدفع قبل ما يوصل البوابة. معاك 3 قلوب — كل برميل يعدّي ياخد قلب.</p>
+  <button id="start">ابدأ الدفاع</button>
+</div>
+<script src="/js/three.min.js"></script>
+<script>
+(function(){
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf2c879);
+scene.fog = new THREE.Fog(0xf2c879, 25, 60);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
+camera.position.set(0, 6.4, 11.8);
+camera.lookAt(0, 0.8, -14);
+
+scene.add(new THREE.HemisphereLight(0xfff3d6, 0x7a6a55, 1.1));
+const sun = new THREE.DirectionalLight(0xffe9b8, 1.1);
+sun.position.set(-8, 18, 4);
+scene.add(sun);
+
+const GATE_Z = 6;
+
+// الأرض والشارع
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 120), new THREE.MeshLambertMaterial({ color: 0x9c8b70 }));
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+const street = new THREE.Mesh(new THREE.PlaneGeometry(8, 120), new THREE.MeshLambertMaterial({ color: 0x6e6257 }));
+street.rotation.x = -Math.PI / 2;
+street.position.y = 0.01;
+scene.add(street);
+
+// عمارات ملونة على الجانبين
+const bCols = [0xe07a5f, 0x81b29a, 0xf2cc8f, 0x84a9c0, 0xb5838d];
+for (let i = 0; i < 14; i++){
+  const w = 3 + Math.random() * 2, h = 2.5 + Math.random() * 4, side = i % 2 ? 1 : -1;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 3), new THREE.MeshLambertMaterial({ color: bCols[i % 5] }));
+  b.position.set(side * (5.5 + Math.random()), h / 2, 4 - i * 5);
+  scene.add(b);
+}
+// قباب ومآذن
+for (let i = 0; i < 3; i++){
+  const d = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: 0x81b29a }));
+  d.position.set(-8 + i * 8, 3.4, -14 - i * 8);
+  scene.add(d);
+  const mn = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 4.5, 8),
+    new THREE.MeshLambertMaterial({ color: 0xf2cc8f }));
+  mn.position.set(-6.5 + i * 8, 2.2, -15 - i * 8);
+  scene.add(mn);
+}
+// البوابة
+const wallMat = new THREE.MeshLambertMaterial({ color: 0xc9a86a });
+const wallL = new THREE.Mesh(new THREE.BoxGeometry(7, 2.4, 1), wallMat); wallL.position.set(-6.5, 1.2, 7.2); scene.add(wallL);
+const wallR = wallL.clone(); wallR.position.x = 6.5; scene.add(wallR);
+const towerL = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 5.5, 8), wallMat); towerL.position.set(-10.5, 2.7, 7.2); scene.add(towerL);
+const towerR = towerL.clone(); towerR.position.x = 10.5; scene.add(towerR);
+
+// المدفع
+const cannon = new THREE.Group();
+const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.6, 10), new THREE.MeshLambertMaterial({ color: 0x495057 }));
+cBase.position.y = 0.3; cannon.add(cBase);
+const cBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 10), new THREE.MeshLambertMaterial({ color: 0x343a40 }));
+cBarrel.rotation.x = -Math.PI / 3;
+cBarrel.position.set(0, 1.1, -0.4);
+cannon.add(cBarrel);
+cannon.position.set(0, 0, 8.8);
+scene.add(cannon);
+
+// الأهداف (براميل تدريب)
+const barrelMat = new THREE.MeshLambertMaterial({ color: 0x9c6644 });
+const barrelMat2 = new THREE.MeshLambertMaterial({ color: 0x7f4f24 });
+const stripeMat = new THREE.MeshLambertMaterial({ color: 0xffd75e });
+let targets = [], balls = [];
+function spawnTarget(){
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 12), Math.random() < 0.5 ? barrelMat : barrelMat2);
+  body.position.y = 0.55;
+  g.add(body);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 0.22, 12), stripeMat);
+  stripe.position.y = 0.55;
+  g.add(stripe);
+  g.position.set((Math.random() - 0.5) * 6, 0, -32);
+  scene.add(g);
+  targets.push({ m: g, speed: 0, dead: 0 });
+}
+
+let score = 0, hearts = 3, best = +localStorage.getItem('city3d_best') || 0;
+let playing = false, over = false;
+let dist = 0, nextSpawn = 10, baseSpeed = 3.2;
+const scoreEl = document.getElementById('score'), heartsEl = document.getElementById('hearts'), msgEl = document.getElementById('msg');
+
+function reset(){
+  score = 0; hearts = 3; dist = 0; nextSpawn = 6; over = false;
+  targets.forEach(t => scene.remove(t.m)); targets = [];
+  balls.forEach(b => scene.remove(b.m)); balls = [];
+  msgEl.textContent = '';
+  scoreEl.textContent = 'النقاط: 0';
+  heartsEl.textContent = '❤️❤️❤️';
+}
+
+// شوت عند الدوس
+const raycaster = new THREE.Raycaster();
+function shoot(clientX, clientY){
+  if (!playing || over) return;
+  const r = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  // أقرب هدف حي بيقاطع الشعاع (مع شوية تسامح)
+  let hit = null, hd = 1e9;
+  targets.forEach(t => {
+    if (t.dead) return;
+    const d = raycaster.ray.distanceToPoint(new THREE.Vector3(t.m.position.x, t.m.position.y + 0.55, t.m.position.z));
+    if (d < 0.9 && t.m.position.z < hd){ hd = t.m.position.z; hit = t; }
+  });
+  // رمي الكورة (على الهدف أو ناحية الدوسة)
+  let dir;
+  if (hit){
+    dir = new THREE.Vector3(hit.m.position.x, hit.m.position.y + 0.55, hit.m.position.z).sub(new THREE.Vector3(0, 1.2, 8.4)).normalize();
+  } else {
+    dir = raycaster.ray.direction.clone();
+  }
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+  b.position.set(0, 1.2, 8.4);
+  scene.add(b);
+  balls.push({ m: b, v: dir.multiplyScalar(26), target: hit });
+  cannon.rotation.y = Math.atan2(dir.x, -dir.z) * 0.5;
+}
+canvas.addEventListener('mousedown', e => shoot(e.clientX, e.clientY));
+canvas.addEventListener('touchstart', function(e){ e.preventDefault(); shoot(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+
+function loseHeart(){
+  hearts--;
+  heartsEl.textContent = '❤️'.repeat(hearts) || '💔';
+  if (hearts <= 0){
+    over = true; playing = false;
+    if (score > best){ best = score; localStorage.setItem('city3d_best', best); }
+    msgEl.textContent = 'البوابة وقعت! 😵';
+    setTimeout(function(){
+      document.getElementById('overlay').classList.remove('hidden');
+      document.querySelector('#overlay h1').textContent = 'جبت ' + score + ' نقطة 🏰';
+      document.querySelector('#overlay p').textContent = 'أحسن نتيجة ليك: ' + best + '. كل برميل بـ 10 نقاط!';
+      document.getElementById('start').textContent = 'العب تاني';
+    }, 1600);
+  } else {
+    msgEl.textContent = 'برميل عدّى! 😬';
+    setTimeout(function(){ if (!over) msgEl.textContent = ''; }, 1200);
+  }
+}
+
+let last = 0;
+function tick(t){
+  requestAnimationFrame(tick);
+  const dt = Math.min((t - last) / 1000 || 0.016, 0.05);
+  last = t;
+  if (playing && !over){
+    dist += dt * 10;
+    baseSpeed = 3.2 + Math.min(dist / 300, 3.5);
+    if (dist > nextSpawn){
+      spawnTarget();
+      targets[targets.length - 1].speed = baseSpeed * (0.85 + Math.random() * 0.4);
+      nextSpawn += Math.max(14 - dist / 60, 5) * (0.7 + Math.random() * 0.6);
+    }
+    for (let i = targets.length - 1; i >= 0; i--){
+      const tg = targets[i];
+      if (tg.dead){
+        tg.dead += dt;
+        tg.m.scale.setScalar(Math.max(1 - tg.dead * 3, 0.01));
+        if (tg.dead > 0.4){ scene.remove(tg.m); targets.splice(i, 1); }
+        continue;
+      }
+      tg.m.position.z += tg.speed * dt;
+      tg.m.rotation.x += tg.speed * dt * 0.8;
+      if (tg.m.position.z > GATE_Z - 0.4){
+        scene.remove(tg.m); targets.splice(i, 1);
+        loseHeart();
+      }
+    }
+    for (let i = balls.length - 1; i >= 0; i--){
+      const b = balls[i];
+      b.m.position.addScaledVector(b.v, dt);
+      let hitSomething = false;
+      for (const tg of targets){
+        if (tg.dead) continue;
+        const dx = b.m.position.x - tg.m.position.x, dy = b.m.position.y - (tg.m.position.y + 0.55), dz = b.m.position.z - tg.m.position.z;
+        if (dx * dx + dy * dy + dz * dz < 0.75){
+          tg.dead = 0.0001;
+          score += 10;
+          scoreEl.textContent = 'النقاط: ' + score;
+          hitSomething = true;
+          break;
+        }
+      }
+      if (hitSomething || b.m.position.z < -40 || b.m.position.y < -1 || b.m.position.y > 30){
+        scene.remove(b.m); balls.splice(i, 1);
+      }
+    }
+  }
+  renderer.render(scene, camera);
+}
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+reset();
+requestAnimationFrame(tick);
+
+document.getElementById('start').addEventListener('click', function(){
+  document.getElementById('overlay').classList.add('hidden');
+  reset(); playing = true;
+  document.getElementById('hint').style.display = 'block';
+  setTimeout(function(){ document.getElementById('hint').style.display = 'none'; }, 4000);
+});
+if (location.search.includes('play=1')){
+  document.getElementById('overlay').classList.add('hidden');
+  reset(); playing = true;
+}
+})();
+</script>
+</body>
+</html>
