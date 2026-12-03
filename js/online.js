@@ -73,6 +73,18 @@ window.LB = (function(){
         : 'counters?select=game_id,rating_sum,rating_count&rating_count=gte.3&game_id=not.like.*@*';
       return query(q).catch(function(){ return []; });
     },
+    getCoins: function(){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('get_coins', { p_device: device() })
+        .then(function(v){ return typeof v === 'number' ? v : null; })
+        .catch(function(){ return null; });
+    },
+    setCoins: function(n){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('set_coins', { p_device: device(), p_coins: n })
+        .then(function(){ return true; })
+        .catch(function(){ return null; });
+    },
     sendSuggestion: function(body){
       if (!navigator.onLine) return Promise.resolve('مفيش نت دلوقتي — جرّب تاني لما النت يرجع');
       return rpc('send_suggestion', { p_device: device(), p_body: body })

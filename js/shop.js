@@ -34,8 +34,7 @@
         if (!own(it.id)){
           var bal = COINS.get();
           if (bal < it.price){ msg('محتاج ' + it.price + ' قرش — رصيدك ' + bal + '. العب واكسب!'); return; }
-          localStorage.setItem('coins_total', bal - it.price);
-          COINS.paint();
+          COINS.set(bal - it.price);
           localStorage.setItem('owned_skins', owned().concat([it.id]).join(','));
           msg('مبروك! اشتريت ' + it.name);
         }
