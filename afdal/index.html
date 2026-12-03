@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الأعلى تقييمًا | LAABORA</title>
+<meta name="description" content="أعلى الألعاب تقييمًا على LAABORA هذا الأسبوع وعلى الإطلاق — من تصويت اللاعبين مباشرة.">
+<link rel="canonical" href="https://laabora.github.io/afdal/">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --page:#f4efec; --card:#fff; --ink:#251f21; --ink2:#585254; --hair:#eae9ea; --teal:#73a89a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:'Tajawal','Segoe UI',Tahoma,Arial,sans-serif; line-height:1.8; }
+  .wrap { max-width:640px; margin:0 auto; padding:24px 20px 48px; }
+  .top a { color:var(--ink); text-decoration:none; font-size:20px; font-weight:800; }
+  h1 { font-size:28px; margin:18px 0 4px; text-align:center; }
+  .sub { color:var(--ink2); font-size:14px; margin:0 0 16px; text-align:center; }
+  h2 { font-size:20px; margin:26px 0 4px; }
+  .h2sub { color:var(--ink2); font-size:13px; margin:0 0 12px; }
+  .row { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--hair); border-radius:14px; padding:10px 14px; margin:8px 0; text-decoration:none; color:inherit; }
+  .row img { width:52px; height:52px; border-radius:12px; object-fit:cover; }
+  .row .nm { flex:1; font-size:15px; }
+  .row .rt { font-weight:800; color:var(--teal); font-size:14px; white-space:nowrap; }
+  .row .cnt { color:var(--ink2); font-size:12px; white-space:nowrap; }
+  .rank { font-weight:800; color:var(--ink2); width:22px; text-align:center; }
+  .empty { color:var(--ink2); text-align:center; padding:18px 0; font-size:14px; }
+  footer { text-align:center; color:var(--ink2); font-size:13px; margin-top:36px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/">LAABORA</a></div>
+  <h1>الأعلى تقييمًا ⭐</h1>
+  <p class="sub">من تصويت اللاعبين مباشرة — قيّم ألعابك المفضلة عشان تطلع هنا</p>
+  <h2>أعلى تقييمًا هذا الأسبوع</h2>
+  <p class="h2sub">تقييمات الأسبوع ده بس</p>
+  <div id="wk-list"><div class="empty">بيحمّل...</div></div>
+  <h2>الأعلى على الإطلاق</h2>
+  <p class="h2sub">كل التقييمات من أول يوم (٣ تقييمات على الأقل)</p>
+  <div id="all-list"><div class="empty">بيحمّل...</div></div>
+  <footer>LAABORA — ألعاب عربية لكل العيلة</footer>
+</div>
+<script src="/js/online.js"></script>
+<script src="/js/weekly.js"></script>
+<script>
+var NAMES = {"rally3d": "رالي مصر 3D", "timsah": "أسنان التمساح", "kobari": "الكوبري", "amn": "أمن المطار", "mahshi": "المحشي", "nemra": "النمرة", "foaqea": "فقاعات المدفع", "halawani": "الحلواني", "haraf": "اصطاد الحروف", "qahwa": "صبّ القهوة", "sada": "صدى الألوان", "sakakin": "رمي السكاكين", "daera": "الدائرة الملونة", "masoura": "وصّل المواسير", "domino": "الدومينو", "madfaa": "مدفع البالونات", "hattab": "الحطّاب", "qawarib": "سباق القوارب", "koshary": "صانع الكشري", "maghnatees": "صيد بالمغناطيس", "furn": "فرن البلدي", "fakkak": "فك الكود", "sahm": "رمي السهام", "hajin": "سباق الهجن", "batt": "صيد البط", "gawhara": "منجم الجواهر", "mayya": "صبّ المية", "hawaki": "هوكي الطاولة", "qitar": "قطار السكة", "halawa": "حلوى بلدي", "tawseel": "عامل التوصيل", "shadd": "شد الحبل", "salla": "سلة المحترفين", "damag": "دمج الفاكهة", "salam": "سلم وثعبان", "hagar": "حجر ورقة مقص", "zigzag": "زجزاج", "koraa": "كورة الألوان", "mawgif": "موقف العربيات", "kalimat": "كوّن كلمات", "karta": "أعلى ولا أقل", "piano": "بلاط البيانو", "akwab": "فين الكورة؟", "slide": "اللوحة المنزلقة", "bawling": "بولينج", "qamar": "هبوط على القمر", "taba": "طابة وحيطة", "edrab": "اضرب واكسب", "arbaa": "٤ تكسب", "alwan": "ألوان", "algham": "كنز الألغام", "sarie": "سباق السرعة", "rally": "رالي الصحراء", "hamy": "حامي القاعدة", "dababat": "دبابات التدريب", "banna": "بنّاء البلوكات", "habl": "القفز بالحبل", "fadai": "انقذ الفضائي", "golf": "ميني جولف", "hares": "حارس المرمى", "kanz": "الكنز الغارق", "qaws": "القوس والبالون", "mataha": "المتاهة", "bayd": "البيض والسلة", "tareeq": "عبور الطريق", "mukaab": "مكعب القفز", "sayyad": "صياد السمك", "qafiz": "قافز المنصات", "mukabbat": "سقوط المكعبات", "balloonat": "صيد البالونات", "qatta": "قطّع الفاكهة", "lamma": "لمّة جماعية", "ghorfa": "الغرفة المقفولة", "fakkar": "فكّر بسرعة", "toto": "توتو لاند", "bubbles2": "لعبة الفقاعات", "mazraa": "مزرعتي الصغيرة", "borg": "بُرج", "orbit": "قفزة النجمة", "egri": "اجري واقفز", "sanabel": "الثعبان", "lughbat": "2048", "zakira": "لعبة الذاكرة", "tobb": "كسر الطوب", "sayarat": "سباق التفادي", "tayara": "الطيارة", "fakaha": "صيد الفاكهة", "xo": "إكس-أو", "fadaa": "حارس الفضاء"};
+(function(){
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function paint(el, rows, suffix){
+    if (!rows.length){ el.innerHTML = '<div class="empty">لسه مفيش تقييمات كفاية — قيّم لعبتك المفضلة من صفحتها ⭐</div>'; return; }
+    el.innerHTML = rows.map(function(r, i){
+      var gid = r.game_id.split('@')[0];
+      var avg = (r.rating_sum / r.rating_count).toFixed(1);
+      return '<a class="row" href="/game/' + gid + '/"><span class="rank">' + (i + 1) + '</span>' +
+        '<img src="/img/' + gid + '.jpg" alt="" loading="lazy">' +
+        '<span class="nm">' + esc(NAMES[gid] || gid) + '</span>' +
+        '<span class="rt">' + avg + ' ⭐</span><span class="cnt">(' + r.rating_count + ')</span></a>';
+    }).join('');
+  }
+  LB.topRated(WEEKLY.current().id).then(function(rows){
+    rows.sort(function(a, b){ return b.rating_sum / b.rating_count - a.rating_sum / a.rating_count; });
+    paint(document.getElementById('wk-list'), rows.slice(0, 10));
+  });
+  LB.topRated(null).then(function(rows){
+    rows.sort(function(a, b){ return b.rating_sum / b.rating_count - a.rating_sum / a.rating_count; });
+    paint(document.getElementById('all-list'), rows.slice(0, 10));
+  });
+})();
+</script>
+</body>
+</html>

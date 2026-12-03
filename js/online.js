@@ -66,6 +66,13 @@ window.LB = (function(){
       return rpc('submit_score', { p_game: game, p_device: device(), p_nick: nick, p_score: score })
         .catch(function(){ return null; });
     },
+    topRated: function(wkId){
+      if (!navigator.onLine) return Promise.resolve([]);
+      var q = wkId
+        ? 'counters?select=game_id,rating_sum,rating_count&game_id=like.*' + wkId + '&rating_count=gte.1'
+        : 'counters?select=game_id,rating_sum,rating_count&rating_count=gte.3&game_id=not.like.*@*';
+      return query(q).catch(function(){ return []; });
+    },
     sendSuggestion: function(body){
       if (!navigator.onLine) return Promise.resolve('مفيش نت دلوقتي — جرّب تاني لما النت يرجع');
       return rpc('send_suggestion', { p_device: device(), p_body: body })

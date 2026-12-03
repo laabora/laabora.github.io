@@ -34,6 +34,7 @@
       if (!(+localStorage.getItem('rate_' + id) || 0) && window.COINS) COINS.add(2);
       localStorage.setItem('rate_' + id, my);
       if (window.LB) LB.rate(id, my);
+      if (window.LB && window.WEEKLY) LB.rate(id + '@' + WEEKLY.current().id, my);
       paint();
       var ty = document.getElementById('ratety');
       if (ty) ty.textContent = 'شكرًا! تقييمك ' + my + ' من 5';
@@ -84,7 +85,7 @@
   // إحصائيات عالمية من السيرفر (بتظهر لو فيه نت بس)
   if (window.LB) {
     LB.counters([id]).then(function(rows){
-      var c = rows && rows[0];
+      var c = rows && rows.filter(function(r){ return r.game_id === id; })[0];
       var pe = document.getElementById('plays');
       if (!c || !pe) return;
       var g = document.createElement('div');
