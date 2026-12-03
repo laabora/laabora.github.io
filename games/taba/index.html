@@ -54,7 +54,7 @@ let best = +(localStorage.getItem('taba_best')||0);
 bestEl.textContent = 'أحسن نتيجة: ' + best;
 
 function reset(){
-  player = { x: W/2 - 45, w: 90, h: 12 };
+  player = { x: W/2 - 50, w: 100, h: 12 };
   ai = { x: W/2 - 40, w: 80, h: 12 };
   score = 0; lives = 3; s1 = 0; s2 = 0;
   updateHud();
@@ -72,7 +72,7 @@ function updateHud(){
   }
 }
 function serve(dir){
-  ball = { x: W/2, y: H/2, vx: (Math.random()*4-2)||2, vy: 4.2*dir, r: 9 };
+  ball = { x: W/2, y: H/2, vx: (Math.random()*4-2)||2, vy: 3.8*dir, r: 9 };
 }
 function loop(){
   if (state === 'play'){
@@ -83,7 +83,7 @@ function loop(){
     if (ball.vy > 0 && ball.y + ball.r >= py && ball.y + ball.r <= py + player.h + 10 &&
         ball.x >= player.x - 4 && ball.x <= player.x + player.w + 4){
       const hit = (ball.x - (player.x + player.w/2)) / (player.w/2);
-      const sp = Math.min(Math.hypot(ball.vx, ball.vy) * 1.04, 11);
+      const sp = Math.min(Math.hypot(ball.vx, ball.vy) * 1.03, 10);
       ball.vx = hit * sp * 0.8;
       ball.vy = -Math.sqrt(Math.max(sp*sp - ball.vx*ball.vx, 9));
       ball.y = py - ball.r;
@@ -118,7 +118,7 @@ function loop(){
       }
     }
     if (mode === 1){
-      const aiSpeed = 3.4 + Math.min(score * 0.12, 3.2);
+      const aiSpeed = 3.0 + Math.min(score * 0.10, 2.6);
       const target = ball.x - ai.w/2;
       if (ai.x < target - 4) ai.x = Math.min(ai.x + aiSpeed, W - ai.w);
       else if (ai.x > target + 4) ai.x = Math.max(ai.x - aiSpeed, 0);
