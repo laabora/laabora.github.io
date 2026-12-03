@@ -36,6 +36,11 @@
     var el = document.getElementById('gotd');
     if (el) el.innerHTML = '<a class="cover" href="game/' + gotd.id + '/"><img class="thumb" src="img/' + gotd.id + '.jpg" alt="' + gotd.name + '"><h3>' + gotd.name + '</h3></a>';
   }
+  if (window.WEEKLY){
+    var wk = WEEKLY.current();
+    var wel = document.getElementById('weekly');
+    if (wel) wel.innerHTML = '<a class="cover" href="/tahadi/"><img class="thumb" src="img/' + wk.game + '.jpg" alt="' + wk.name + '"><h3>' + wk.name + '</h3></a>';
+  }
   var cont = [];
   list.forEach(function(g){ var t = +localStorage.getItem('last_' + g.id) || 0; if (t) cont.push([t, g]); });
   cont.sort(function(a, b){ return b[0] - a[0]; });
@@ -95,6 +100,7 @@
   if (totalPlays >= 20) badges.push(['🏆', '٢٠ مرة لعب']);
   if ((+localStorage.getItem('stars_total') || 0) >= 1) badges.push(['⭐', 'نجمة تحدي']);
   if (rated >= 1) badges.push(['✍️', 'أول تقييم']);
+  if ((+localStorage.getItem('weekly_medals') || 0) >= 1) badges.push(['🥇', 'بطل تحدي الأسبوع']);
   var bd = document.getElementById('badges-sec');
   if (bd && badges.length){
     document.getElementById('badges-row').innerHTML = badges.map(function(b){

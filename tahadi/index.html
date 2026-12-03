@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحدي الأسبوع | LAABORA</title>
+<meta name="description" content="تحدي الأسبوع على LAABORA: أعلى سكور في لعبة الأسبوع — أول 3 مراكز ياخدوا قروش ووسام بطل التحدي.">
+<link rel="canonical" href="https://laabora.github.io/tahadi/">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --page:#f4efec; --card:#fff; --ink:#251f21; --ink2:#585254; --hair:#eae9ea; --teal:#73a89a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:'Tajawal','Segoe UI',Tahoma,Arial,sans-serif; line-height:1.8; }
+  .wrap { max-width:640px; margin:0 auto; padding:24px 20px 48px; text-align:center; }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .top a { color:var(--ink); text-decoration:none; font-size:20px; font-weight:800; }
+  h1 { font-size:28px; margin:18px 0 4px; }
+  .sub { color:var(--ink2); font-size:14px; margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:20px; margin:16px 0; }
+  .game-card img { width:170px; aspect-ratio:1/1; object-fit:cover; border-radius:18px; box-shadow:0 3px 10px rgba(0,0,0,.13); }
+  .game-card h2 { font-size:22px; margin:10px 0 2px; }
+  .game-card .days { color:var(--teal); font-weight:700; font-size:14px; margin:0 0 12px; }
+  a.play { display:inline-block; background:var(--ink); color:#fff; padding:12px 44px; border-radius:14px; font-size:18px; font-weight:700; text-decoration:none; }
+  ol.board { list-style:none; margin:0; padding:0; text-align:right; }
+  ol.board li { display:flex; justify-content:space-between; padding:8px 2px; border-bottom:1px solid var(--hair); font-size:15px; }
+  ol.board li:last-child { border-bottom:none; }
+  ol.board .sc { font-weight:800; color:var(--teal); }
+  .me { background:#fdf6e3; border-radius:10px; }
+  .row { display:flex; gap:8px; margin-top:14px; }
+  .row input { flex:1; min-width:0; padding:10px 12px; border:1px solid var(--hair); border-radius:12px; font-family:inherit; font-size:15px; background:var(--page); color:var(--ink); }
+  button { padding:10px 18px; border:none; border-radius:12px; background:var(--teal); color:#fff; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .msg { font-size:14px; color:var(--ink2); min-height:22px; margin:8px 0 0; }
+  .winners div { padding:4px 0; font-size:15px; }
+  .claim { margin-top:12px; background:#ffd75e; color:var(--ink); width:100%; padding:14px; font-size:17px; border-radius:14px; }
+  footer { color:var(--ink2); font-size:13px; margin-top:36px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="/">LAABORA</a><span id="coin-balance" style="background:var(--card);border:1px solid var(--hair);border-radius:16px;padding:4px 14px;font-size:14px;font-weight:700">🪙 0</span></div>
+  <h1>تحدي الأسبوع 🏆</h1>
+  <p class="sub">أعلى سكور في لعبة الأسبوع. المركز الأول ١٠٠ قرش، التاني ٥٠، التالت ٢٥ — والتلاتة ياخدوا وسام بطل التحدي 🥇</p>
+
+  <div class="card game-card">
+    <img id="wk-img" src="" alt="">
+    <h2 id="wk-name"></h2>
+    <p class="days" id="wk-days"></p>
+    <a class="play" id="wk-play" href="#">العب دلوقتي</a>
+    <div class="row">
+      <input id="wk-nick" maxlength="20" placeholder="اسمك المستعار (اختياري)">
+      <button id="wk-submit" type="button">سجّل نتيجتك</button>
+    </div>
+    <p class="msg" id="wk-msg"></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">أعلى ١٠ هذا الأسبوع 🌍</h2>
+    <ol class="board" id="wk-board"><li>بيحمّل...</li></ol>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">أبطال الأسبوع اللي فات 👑</h2>
+    <div class="winners" id="prev-winners"><div>بيحمّل...</div></div>
+    <div id="claim-box"></div>
+  </div>
+
+  <footer>LAABORA — ألعاب عربية لكل العيلة</footer>
+</div>
+<script src="/js/coins.js"></script>
+<script src="/js/online.js"></script>
+<script src="/js/weekly.js"></script>
+<script>
+(function(){
+  var wk = WEEKLY.current();
+  var prev = WEEKLY.prev();
+  document.getElementById('wk-img').src = '/img/' + wk.game + '.jpg';
+  document.getElementById('wk-img').alt = wk.name;
+  document.getElementById('wk-name').textContent = wk.name;
+  document.getElementById('wk-days').textContent = 'فاضل ' + WEEKLY.daysLeft() + ' أيام على نهاية التحدي';
+  document.getElementById('wk-play').href = '/game/' + wk.game + '/';
+  var nickIn = document.getElementById('wk-nick');
+  nickIn.value = localStorage.getItem('nick') || '';
+  var msg = document.getElementById('wk-msg');
+  var board = document.getElementById('wk-board');
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function paint(rows){
+    if (!rows || !rows.length){ board.innerHTML = '<li>لسه مفيش نتائج — كن أول واحد!</li>'; return; }
+    var me = LB.device();
+    board.innerHTML = rows.map(function(r, i){
+      var medal = i === 0 ? '🥇 ' : i === 1 ? '🥈 ' : i === 2 ? '🥉 ' : (i + 1) + '. ';
+      var cls = r.device_id === me ? ' class="me"' : '';
+      return '<li' + cls + '><span>' + medal + esc(r.nick || 'لاعب') + '</span><span class="sc">' + r.best + '</span></li>';
+    }).join('');
+  }
+  LB.topScores(wk.id, 10).then(paint);
+  document.getElementById('wk-submit').addEventListener('click', function(){
+    var best = +localStorage.getItem(wk.game + '_best') || 0;
+    if (!best){ msg.textContent = 'العب اللعبة الأول وبعدين سجّل نتيجتك!'; return; }
+    var nick = nickIn.value.trim().slice(0, 20);
+    localStorage.setItem('nick', nick);
+    this.disabled = true;
+    msg.textContent = 'بيسجّل...';
+    var btn = this;
+    LB.submitScore(wk.id, nick, best).then(function(ok){
+      btn.disabled = false;
+      if (ok === null){ msg.textContent = 'مفيش نت — جرّب تاني لما النت يرجع'; return; }
+      msg.textContent = 'اتسجلت! نتيجتك ' + best + ' 💪';
+      LB.topScores(wk.id, 10).then(paint);
+    });
+  });
+  // أبطال الأسبوع اللي فات + استلام الجايزة
+  LB.topScores(prev.id, 3).then(function(rows){
+    var box = document.getElementById('prev-winners');
+    if (!rows || !rows.length){ box.innerHTML = '<div>مفيش نتائج مسجلة للأسبوع اللي فات.</div>'; return; }
+    box.innerHTML = rows.map(function(r, i){
+      var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉';
+      return '<div>' + medal + ' ' + esc(r.nick || 'لاعب') + ' — ' + r.best + ' (جايزة: ' + WEEKLY.rewards[i] + ' قرش)</div>';
+    }).join('');
+    var me = LB.device();
+    var rank = -1;
+    rows.forEach(function(r, i){ if (r.device_id === me && rank < 0) rank = i; });
+    var cb = document.getElementById('claim-box');
+    if (rank >= 0){
+      if (localStorage.getItem('claimed_' + prev.id)){
+        cb.innerHTML = '<p class="msg">استلمت جايزتك عن الأسبوع اللي فات ✅</p>';
+      } else {
+        var b = document.createElement('button');
+        b.className = 'claim';
+        b.textContent = '🎁 استلم جايزتك: ' + WEEKLY.rewards[rank] + ' قرش + وسام بطل التحدي!';
+        b.addEventListener('click', function(){
+          if (window.COINS) COINS.add(WEEKLY.rewards[rank]);
+          localStorage.setItem('claimed_' + prev.id, '1');
+          localStorage.setItem('weekly_medals', (+localStorage.getItem('weekly_medals') || 0) + 1);
+          cb.innerHTML = '<p class="msg">مبروك! اتضافت قروشك ووسامك 🥇 شوف أوسمتك في الصفحة الرئيسية.</p>';
+        });
+        cb.appendChild(b);
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

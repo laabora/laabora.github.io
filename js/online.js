@@ -58,7 +58,7 @@ window.LB = (function(){
     },
     topScores: function(game, limit){
       if (!navigator.onLine) return Promise.resolve([]);
-      return query('scores?select=nick,best&game_id=eq.' + encodeURIComponent(game) +
+      return query('scores?select=nick,best,device_id&game_id=eq.' + encodeURIComponent(game) +
         '&order=best.desc&limit=' + (limit || 10)).catch(function(){ return []; });
     },
     submitScore: function(game, nick, score){
