@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>بلانتي الأهرام 3D | LAABORA</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; background:#0d1b2a; font-family:'Tajawal','Segoe UI',Tahoma,sans-serif; }
+  #c { display:block; width:100%; height:100%; touch-action:none; }
+  #hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; padding:10px 14px; color:#fff; font-size:15px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.5); pointer-events:none; z-index:2; }
+  #msg { position:fixed; top:38%; left:0; right:0; text-align:center; color:#fff; font-size:30px; font-weight:800; text-shadow:0 2px 8px rgba(0,0,0,.6); pointer-events:none; z-index:2; }
+  #hint { position:fixed; bottom:14%; left:0; right:0; text-align:center; color:#fff; opacity:.85; font-size:15px; pointer-events:none; z-index:2; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+  #overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(10,20,35,.88); color:#fff; text-align:center; z-index:10; padding:20px; }
+  #overlay h1 { font-size:34px; margin-bottom:10px; }
+  #overlay p { font-size:16px; opacity:.85; max-width:320px; line-height:1.8; margin-bottom:22px; }
+  #overlay button { background:#ffd75e; color:#0d1b2a; border:0; border-radius:14px; padding:14px 44px; font-size:20px; font-weight:800; cursor:pointer; font-family:inherit; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="score">النقاط: 0</span><span id="round">الكورة 1/5</span></div>
+<div id="msg"></div>
+<div id="hint">اسحب ناحية المرمى وارفع صباعك عشان تشوت ⚽</div>
+<div id="overlay">
+  <h1>بلانتي الأهرام 3D ⚽</h1>
+  <p>5 ضربات جزاء قدام الحارس. اسحب في أي اتجاه عشان تصوّب: طول السحبة = قوة الشوطة، والاتجاه = زاويتها. سجّل أكتر ما تقدر!</p>
+  <button id="start">ابدأ اللعب</button>
+</div>
+<script src="/js/three.min.js"></script>
+<script>
+(function(){
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5d6);
+scene.fog = new THREE.Fog(0x87b5d6, 40, 90);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+camera.position.set(0, 2.2, 9);
+camera.lookAt(0, 1.5, -6);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a7d44, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2cc, 1.2);
+sun.position.set(8, 20, 10);
+scene.add(sun);
+
+// الملعب
+const pitch = new THREE.Mesh(new THREE.PlaneGeometry(60, 80), new THREE.MeshLambertMaterial({ color: 0x3f9e4d }));
+pitch.rotation.x = -Math.PI / 2;
+scene.add(pitch);
+// خطوط بيضا بسيطة
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function line(w, d, x, z){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), lineMat);
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z);
+  scene.add(m);
+}
+line(0.15, 16.5, -5.5, -2.2); line(0.15, 16.5, 5.5, -2.2); line(11, 0.15, 0, 6);
+
+// المرمى (في اتجاه -z)
+const GW = 7.32 / 2, GH = 2.44, GZ = -6; // نص عرض المرمى، الارتفاع، مكان الخط
+const postMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+function post(x, y, z, w, h, d){
+  const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), postMat);
+  p.position.set(x, y, z); scene.add(p); return p;
+}
+post(-GW, GH / 2, GZ, 0.14, GH, 0.14);
+post(GW, GH / 2, GZ, 0.14, GH, 0.14);
+post(0, GH, GZ, GW * 2 + 0.14, 0.14, 0.14);
+// الشبكة
+const net = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, GH, 12, 5),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, opacity: 0.35, transparent: true }));
+net.position.set(0, GH / 2, GZ - 1.1);
+scene.add(net);
+
+// مدرجات بسيطة
+const stands = new THREE.Mesh(new THREE.BoxGeometry(40, 4, 3), new THREE.MeshLambertMaterial({ color: 0x6d4c41 }));
+stands.position.set(0, 2, GZ - 12);
+scene.add(stands);
+// أهرامات في الخلفية :)
+const pyrMat = new THREE.MeshLambertMaterial({ color: 0xd9b380 });
+[-14, 0, 14].forEach(function(x, i){
+  const s = 5 + i * 2;
+  const p = new THREE.Mesh(new THREE.ConeGeometry(s, s * 0.9, 4), pyrMat);
+  p.position.set(x, s * 0.45, GZ - 26 - i * 4);
+  p.rotation.y = Math.PI / 4;
+  scene.add(p);
+});
+
+// الحارس
+const keeper = new THREE.Group();
+const kBody = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.1, 0.4), new THREE.MeshLambertMaterial({ color: 0xd32f2f }));
+kBody.position.y = 0.95; keeper.add(kBody);
+const kHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+kHead.position.y = 1.75; keeper.add(kHead);
+const kArmL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.22), new THREE.MeshLambertMaterial({ color: 0xd32f2f }));
+kArmL.position.set(-0.75, 1.35, 0); keeper.add(kArmL);
+const kArmR = kArmL.clone(); kArmR.position.x = 0.75; keeper.add(kArmR);
+keeper.position.set(0, 0, GZ + 0.4);
+scene.add(keeper);
+
+// الكورة
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 16),
+  new THREE.MeshLambertMaterial({ color: 0xffffff }));
+const BALL_START = new THREE.Vector3(0, 0.22, 4.6);
+scene.add(ball);
+
+// حالة اللعبة
+let score = 0, round = 1, best = +localStorage.getItem('pen3d_best') || 0;
+let state = 'aim'; // aim, fly, done, over
+let vel = new THREE.Vector3();
+let kicked = false, resultTimer = 0;
+let kDir = 0, kDive = 0; // اتجاه غطس الحارس
+const scoreEl = document.getElementById('score'), roundEl = document.getElementById('round');
+const msgEl = document.getElementById('msg');
+
+function resetBall(){
+  ball.position.copy(BALL_START);
+  vel.set(0, 0, 0);
+  kicked = false;
+  state = 'aim';
+  keeper.position.set(0, 0, GZ + 0.4);
+  keeper.rotation.z = 0;
+  kDive = 0;
+  msgEl.textContent = '';
+  scoreEl.textContent = 'النقاط: ' + score;
+  roundEl.textContent = 'الكورة ' + Math.min(round, 5) + '/5';
+}
+
+// تصويب بالسحب
+let dragStart = null, dragCur = null;
+function pt(e){ return e.touches ? e.touches[0] : e; }
+function onDown(e){ if (state !== 'aim') return; const p = pt(e); dragStart = { x: p.clientX, y: p.clientY }; dragCur = dragStart; }
+function onMove(e){ if (!dragStart) return; dragCur = pt(e); }
+function onUp(){
+  if (!dragStart || state !== 'aim') return;
+  const dx = dragCur.clientX - dragStart.x, dy = dragCur.clientY - dragStart.y;
+  dragStart = null;
+  const power = Math.min(Math.hypot(dx, dy) / 140, 1.6);
+  if (power < 0.15) return;
+  // السحبة لفوق = شوطة. الاتجاه الأفقي بيحدد الزاوية
+  const dirX = Math.max(-1, Math.min(1, dx / 160));
+  const upness = Math.max(0.25, Math.min(1, -dy / 200 + 0.45));
+  vel.set(dirX * 6.5 * power, upness * 6.5 * power, -11 * power);
+  state = 'fly';
+  // الحارس يختار اتجاه (رد فعل أسرع كل جولة)
+  const react = 0.35 + round * 0.09;
+  kDir = Math.random() < react ? Math.sign(dirX || (Math.random() - 0.5)) : (Math.random() * 3 | 0) - 1;
+  kDive = 0.0001;
+  document.getElementById('hint').style.display = 'none';
+}
+canvas.addEventListener('mousedown', onDown);
+canvas.addEventListener('mousemove', onMove);
+window.addEventListener('mouseup', onUp);
+canvas.addEventListener('touchstart', onDown, { passive: true });
+canvas.addEventListener('touchmove', onMove, { passive: true });
+canvas.addEventListener('touchend', onUp);
+
+function endKick(){
+  round++;
+  if (round > 5){
+    state = 'over';
+    if (score > best){ best = score; localStorage.setItem('pen3d_best', best); }
+    msgEl.innerHTML = 'خلصت الماتشات!<br>نقاطك: ' + score + '<br><span style="font-size:18px">أحسن نتيجة: ' + best + '</span>';
+    setTimeout(function(){
+      document.getElementById('overlay').classList.remove('hidden');
+      document.querySelector('#overlay h1').textContent = 'النتيجة: ' + score + ' ⚽';
+      document.querySelector('#overlay p').textContent = 'أحسن نتيجة ليك: ' + best + '. العب تاني وحسّنها!';
+      document.getElementById('start').textContent = 'العب تاني';
+    }, 1800);
+  } else {
+    setTimeout(resetBall, 1400);
+  }
+}
+
+function goalScored(){
+  score += 100;
+  msgEl.textContent = ['جوووول! ⚽🔥', 'هدف جميل! 🎯', 'في التسعين! 🥅'][Math.random() * 3 | 0];
+  endKick();
+}
+function missed(t){
+  msgEl.textContent = t;
+  endKick();
+}
+
+function tick(){
+  requestAnimationFrame(tick);
+  if (state === 'fly'){
+    vel.y -= 9.8 * 0.016 * 0.9;
+    ball.position.addScaledVector(vel, 0.016);
+    ball.rotation.x -= 0.2;
+    // غطسة الحارس
+    if (kDive){
+      kDive = Math.min(kDive + 0.05, 1);
+      keeper.position.x = kDir * 2.2 * kDive;
+      keeper.position.y = Math.sin(kDive * Math.PI) * 0.5;
+      keeper.rotation.z = -kDir * kDive * 1.2;
+    }
+    const b = ball.position;
+    // اصطدام بالحارس
+    const dx = b.x - keeper.position.x, dy = b.y - (keeper.position.y + 1.1), dz = b.z - keeper.position.z;
+    if (Math.abs(dx) < 0.85 && dy > -1.1 && dy < 0.9 && Math.abs(dz) < 0.5){
+      missed('الحارس صدّها! 🧤');
+      state = 'done'; return tick0();
+    }
+    // خط المرمى
+    if (b.z <= GZ + 0.1){
+      if (Math.abs(b.x) < GW - 0.1 && b.y < GH - 0.05 && b.y > 0){
+        goalScored();
+      } else {
+        missed(Math.abs(b.x) >= GW ? 'بره القايم! 😬' : 'فوق العارضة! 😬');
+      }
+      state = 'done';
+    }
+    if (b.y < 0.1 && vel.y < 0){ vel.y *= -0.4; vel.x *= 0.8; vel.z *= 0.8; ball.position.y = 0.1; }
+    if (b.z < -20 || b.y > 12){ missed('ضاعت بره! 😬'); state = 'done'; }
+  }
+  tick0();
+  function tick0(){ renderer.render(scene, camera); }
+}
+function resize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+resetBall();
+tick();
+
+document.getElementById('start').addEventListener('click', function(){
+  document.getElementById('overlay').classList.add('hidden');
+  score = 0; round = 1;
+  resetBall();
+});
+if (location.search.includes('play=1')){
+  document.getElementById('overlay').classList.add('hidden');
+}
+})();
+</script>
+</body>
+</html>
