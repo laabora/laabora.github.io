@@ -85,6 +85,26 @@ window.LB = (function(){
         .then(function(){ return true; })
         .catch(function(){ return null; });
     },
+    createRoom: function(nick){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('create_room', { p_device: device(), p_nick: nick }).catch(function(){ return null; });
+    },
+    joinRoom: function(code, nick){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('join_room', { p_device: device(), p_code: code, p_nick: nick }).catch(function(){ return null; });
+    },
+    getRoom: function(code){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('get_room', { p_code: code }).catch(function(){ return null; });
+    },
+    playMove: function(code, cell){
+      if (!navigator.onLine) return Promise.resolve('مفيش نت');
+      return rpc('play_move', { p_device: device(), p_code: code, p_cell: cell }).catch(function(){ return 'مفيش نت'; });
+    },
+    resetRoom: function(code){
+      if (!navigator.onLine) return Promise.resolve(null);
+      return rpc('reset_room', { p_device: device(), p_code: code }).catch(function(){ return null; });
+    },
     sendSuggestion: function(body){
       if (!navigator.onLine) return Promise.resolve('مفيش نت دلوقتي — جرّب تاني لما النت يرجع');
       return rpc('send_suggestion', { p_device: device(), p_body: body })

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>إكس-أو | LAABORA</title>
+<script src="/js/online.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   html,body { min-height:100%; background:#263859; font-family:'Segoe UI',Tahoma,sans-serif; }
@@ -29,6 +30,7 @@
 <div id="status">دورك يا صاحبي</div>
 <div id="board"></div>
 <div id="scoreboard"><span id="wlabel">إنت</span>: <span id="w">0</span> · <span id="llabel">الكمبيوتر</span>: <span id="l">0</span> · تعادل: <span id="d">0</span></div>
+<div id="room-line" style="color:#fff;opacity:.7;margin-top:8px;font-size:13px"></div>
 <button id="again">جولة جديدة</button>
 <button id="mode-btn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);margin-top:10px;font-size:14px;padding:8px 20px;border-radius:12px;cursor:pointer;font-family:inherit;">تغيير طريقة اللعب</button>
 <div id="overlay">
@@ -36,6 +38,16 @@
   <p>وصّل تلاتة في صف واحد واكسب! اختار طريقة اللعب:</p>
   <button id="start-cpu">ضد الكمبيوتر 🤖</button>
   <button id="start-2p" style="margin-top:12px">لاعبين على نفس الموبايل 👥</button>
+  <button id="start-online" style="margin-top:12px">أونلاين مع صاحبك 🌐</button>
+  <div id="online-box" class="hidden" style="margin-top:18px">
+    <button id="mk-room">اعمل غرفة جديدة</button>
+    <p style="margin:14px 0 6px;font-size:15px">أو ادخل بكود صاحبك:</p>
+    <div style="display:flex;gap:8px;justify-content:center">
+      <input id="join-code" inputmode="numeric" maxlength="4" placeholder="0000" style="width:110px;padding:10px;border:0;border-radius:12px;font-size:20px;font-weight:800;text-align:center;font-family:inherit;letter-spacing:4px">
+      <button id="join-btn" style="padding:10px 24px;font-size:17px">ادخل</button>
+    </div>
+    <p id="online-msg" style="font-size:14px;margin-top:12px;line-height:1.7"></p>
+  </div>
 </div>
 <script>
 const boardEl = document.getElementById('board'), statusEl = document.getElementById('status');
@@ -70,8 +82,20 @@ function winner(){
   }
   return cells.every(v => v) ? ['D', null] : null;
 }
+let ol = null; // {code, side}
+let olTimer = null;
+let olWinSeen = null;
 function play(i){
   if (over || cells[i]) return;
+  if (mode === 'online'){
+    if (!ol) return;
+    statusEl.textContent = '...';
+    LB.playMove(ol.code, i).then(function(r){
+      if (r !== 'ok') statusEl.textContent = r || 'حصلت مشكلة';
+      pollRoom();
+    });
+    return;
+  }
   cells[i] = turn;
   if (!finish()){
     if (mode === 'cpu'){ statusEl.textContent = 'الكمبيوتر بيفكر...'; draw(); setTimeout(cpu, 400); return; }
@@ -115,11 +139,72 @@ function finish(){
   }, 50);
   return true;
 }
-document.getElementById('again').addEventListener('click', reset);
-function pickMode(m){ mode = m; overlay.classList.add('hidden'); scores = { w: 0, l: 0, d: 0 }; reset(); }
+document.getElementById('again').addEventListener('click', function(){
+  if (mode === 'online'){ if (ol) LB.resetRoom(ol.code).then(pollRoom); return; }
+  reset();
+});
+function pickMode(m){
+  mode = m; overlay.classList.add('hidden'); scores = { w: 0, l: 0, d: 0 };
+  if (m !== 'online'){ if (olTimer){ clearInterval(olTimer); olTimer = null; } ol = null; document.getElementById('room-line').textContent = ''; }
+  reset();
+}
+function applyState(s){
+  if (!s || mode !== 'online' || !ol) return;
+  cells = s.b.slice();
+  turn = s.turn;
+  over = !!s.win;
+  var opNick = ol.side === 'X' ? (s.no || 'صاحبك') : (s.nx || 'صاحبك');
+  document.getElementById('llabel').textContent = opNick;
+  if (s.win === 'D'){ statusEl.textContent = 'تعادل 🤝'; if (olWinSeen !== 'D'){ scores.d++; olWinSeen = 'D'; } }
+  else if (s.win){ statusEl.textContent = s.win === ol.side ? 'كسبت يا بطل! 🎉' : 'خسرت الجولة 😅'; if (olWinSeen !== s.win){ if (s.win === ol.side) scores.w++; else scores.l++; olWinSeen = s.win; } }
+  else { olWinSeen = null; statusEl.textContent = s.turn === ol.side ? 'دورك يا صاحبي' : 'دور ' + opNick; }
+  draw();
+}
+function pollRoom(){
+  if (!ol) return;
+  LB.getRoom(ol.code).then(function(s){
+    if (!s){ statusEl.textContent = 'مفيش نت — بنحاول تاني...'; return; }
+    if (!s.po && ol.side === 'X'){ return; }
+    if (!overlay.classList.contains('hidden') && s.po && ol.side === 'X'){ overlay.classList.add('hidden'); }
+    applyState(s);
+  });
+}
+function startPolling(){ if (olTimer) clearInterval(olTimer); olTimer = setInterval(pollRoom, 2000); }
+function onlineFail(){ document.getElementById('online-msg').textContent = 'الأونلاين مش متاح دلوقتي — جرّب تاني كمان شوية 🙏'; }
 document.getElementById('start-cpu').addEventListener('click', () => pickMode('cpu'));
 document.getElementById('start-2p').addEventListener('click', () => pickMode('2p'));
-document.getElementById('mode-btn').addEventListener('click', () => overlay.classList.remove('hidden'));
+document.getElementById('start-online').addEventListener('click', function(){
+  document.getElementById('online-box').classList.toggle('hidden');
+});
+document.getElementById('mk-room').addEventListener('click', function(){
+  var nick = (localStorage.getItem('nick') || '').slice(0, 20);
+  document.getElementById('online-msg').textContent = 'بنعمل الغرفة...';
+  LB.createRoom(nick).then(function(code){
+    if (!code || code.length !== 4){ onlineFail(); return; }
+    ol = { code: code, side: 'X' };
+    document.getElementById('online-msg').innerHTML = 'كود الغرفة: <b style="font-size:34px;letter-spacing:6px;color:#ffd75e">' + code + '</b><br>قوله لصاحبك يدخل بيه — مستنيينه ي join...';
+    document.getElementById('room-line').textContent = 'كود الغرفة: ' + code;
+    mode = 'online';
+    scores = { w: 0, l: 0, d: 0 };
+    startPolling(); pollRoom();
+  });
+});
+document.getElementById('join-btn').addEventListener('click', function(){
+  var code = document.getElementById('join-code').value.trim();
+  if (!/^\d{4}$/.test(code)){ document.getElementById('online-msg').textContent = 'الكود 4 أرقام'; return; }
+  var nick = (localStorage.getItem('nick') || '').slice(0, 20);
+  document.getElementById('online-msg').textContent = 'بندخل...';
+  LB.joinRoom(code, nick).then(function(r){
+    if (r !== 'ok'){ document.getElementById('online-msg').textContent = r || 'حصلت مشكلة'; return; }
+    ol = { code: code, side: 'O' };
+    mode = 'online';
+    scores = { w: 0, l: 0, d: 0 };
+    document.getElementById('room-line').textContent = 'كود الغرفة: ' + code;
+    overlay.classList.add('hidden');
+    startPolling(); pollRoom();
+  });
+});
+document.getElementById('mode-btn').addEventListener('click', () => { document.getElementById('online-box').classList.add('hidden'); overlay.classList.remove('hidden'); });
 reset();
 if (location.search.includes('play=1')){ overlay.classList.add('hidden'); reset(); }
 </script>
